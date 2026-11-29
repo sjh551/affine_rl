@@ -21,7 +21,7 @@ ppo:
   rollout_steps: 4096
   batch_size: 256
   n_epochs: 5
-  gamma: 0.995
+  gamma: 0.99
   clip_range: 0.1
   target_kl: 0.03
   learning_rate: 0.00003
