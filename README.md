@@ -99,13 +99,14 @@ python scripts/play.py --stage 1 --no-followers
 | `ppo` | `rollout_steps` | `4096` | 每次更新的总采样步数（按 `num_envs × batch_size` 向上取整） |
 | | `batch_size` | `256` | 小批量大小 |
 | | `n_epochs` | `5` | 每批数据的优化轮数 |
-| | `gamma` | `0.995` | 折扣因子 |
+| | `gamma` | `0.99` | 折扣因子 |
 | | `clip_range` | `0.1` | PPO 裁剪范围 |
 | | `target_kl` | `0.03` | 提前停止更新的 KL 阈值 |
 | | `learning_rate` | `3e-5` | stage 2 学习率 |
 | | `open_learning_rate` | `1e-4` | stage 1 学习率 |
 | | `ent_coef` | `0.001` | stage 2 熵系数 |
 | | `open_ent_coef` | `0.0005` | stage 1 熵系数 |
+| | `normalize_reward` | `true` | 按折扣累计奖励的运行标准差缩放训练奖励 |
 | `evaluation` | `seeds` | `[1000, ..., 1099]` | 评估使用的固定测试种子（默认 100 组） |
 
 PPO 参数只能在 YAML 中修改。需要不同超参数时，复制一份 YAML 后用 `--config` 指定。
@@ -117,6 +118,10 @@ python scripts/train.py --resume-from "outputs/<运行目录>/ppo_affine.zip" --
 ```
 
 续训、评估和回放会优先读取模型目录的 `experiment.yaml`，也可用 `--config` 显式指定。较早的模型没有配置快照时，请补上对应的场景参数。使用原环境配置续训会接上原 TensorBoard 曲线和累计步数。`--timesteps` 是计划追加的步数，PPO 按完整采样批次更新。也可以从 `checkpoints/` 中恢复。使用 `--new-run` 可另建日志，例如从早于最终模型的检查点开始一条新曲线。
+
+默认实验用 `ppo.normalize_reward: true` 开启训练奖励归一化，折扣因子与 PPO 的 `gamma` 一致。评估、回放和 TensorBoard 的 `rollout/ep_rew_mean`、`reward/*` 继续使用原始奖励。统计量随最终模型和每个定期检查点保存在模型 ZIP 中。归一化训练在任务设置与 `gamma` 相同时会恢复统计量，改变任一设置会重新统计并另开日志。切换归一化开关也会另开日志。
+
+做对照实验时可在 YAML 中设 `ppo.normalize_reward: false`。旧实验的配置缺少该字段时按 `false` 处理。若要用旧权重试验归一化，可复制该运行的 `experiment.yaml`，只将 `ppo.normalize_reward` 设为 `true`，续训时用 `--config` 指定副本。
 
 ## 评估与回放
 

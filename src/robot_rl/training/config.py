@@ -36,6 +36,7 @@ class PPOConfig:
     open_learning_rate: float = 1e-4
     ent_coef: float = 0.001
     open_ent_coef: float = 5e-4
+    normalize_reward: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -71,6 +72,8 @@ class ExperimentConfig:
                 raise ValueError(f"ppo.{key} must be an integer >= {minimum}.")
         if type(self.ppo.gamma) not in (int, float) or not isfinite(self.ppo.gamma) or not (0.0 < self.ppo.gamma <= 1.0):
             raise ValueError("ppo.gamma must be in (0, 1].")
+        if type(self.ppo.normalize_reward) is not bool:
+            raise ValueError("ppo.normalize_reward must be true or false.")
         for key in ("clip_range", "target_kl", "learning_rate", "open_learning_rate", "ent_coef", "open_ent_coef"):
             value = getattr(self.ppo, key)
             if type(value) not in (int, float) or not isfinite(value):

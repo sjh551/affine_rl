@@ -9,7 +9,7 @@ from filelock import FileLock, Timeout
 from stable_baselines3 import PPO
 from stable_baselines3.common.callbacks import BaseCallback, CheckpointCallback
 from stable_baselines3.common.monitor import Monitor
-from stable_baselines3.common.vec_env import DummyVecEnv, SubprocVecEnv
+from stable_baselines3.common.vec_env import DummyVecEnv, SubprocVecEnv, VecNormalize
 import torch
 
 from robot_rl.tasks.formation_navigation.env import FormationPyBulletEnv
@@ -50,7 +50,7 @@ def _ppo_options(experiment, smoke):
     return num_envs, timesteps, options
 
 
-def _start_run(resources, experiment, resume_from, new_run):
+def _start_run(resources, experiment, settings, resume_from, new_run):
     environment = experiment.environment
     mode = environment.follower_control
     if mode == "distributed":
@@ -58,13 +58,25 @@ def _start_run(resources, experiment, resume_from, new_run):
     if not environment.followers:
         mode = "leaders_only"
     prefix = f"stage{environment.stage}_{environment.map_name}_{mode}_"
-    settings = environment.run_settings()
     run_dir, continuing = select_run(Path(experiment.training.output_dir), prefix, settings, resume_from, new_run)
     try:
         resources.enter_context(FileLock(run_dir / ".training.lock", timeout=0))
     except Timeout as exc:
         raise ValueError(f"Another training process is using {run_dir}.") from exc
-    return run_dir, continuing, settings
+    return run_dir, continuing
+
+
+def _restore_reward_normalization(model, settings):
+    normalization = model.get_vec_normalize_env()
+    saved = getattr(model, "_formation_reward_statistics", None)
+    model._formation_reward_statistics = None
+    if normalization is None:
+        return
+    if saved is not None and saved["settings"] == settings:
+        normalization.ret_rms = saved["return_stats"]
+        print("Restored reward normalization statistics.")
+    # SB3 excludes the environment from the ZIP. Store the live statistics with the model.
+    model._formation_reward_statistics = {"settings": settings, "return_stats": normalization.ret_rms}
 
 
 def run_training(experiment, *, resume_from=None, new_run=False, smoke=False):
@@ -78,6 +90,12 @@ def run_training(experiment, *, resume_from=None, new_run=False, smoke=False):
 
     with ExitStack() as resources:
         resources.callback(env.close)
+        settings = environment.run_settings()
+        if experiment.ppo.normalize_reward:
+            gamma = experiment.ppo.gamma
+            settings["reward_normalization"] = {"gamma": gamma}
+            env = VecNormalize(env, norm_obs=False, norm_reward=True, clip_reward=float("inf"), gamma=gamma)
+            print(f"Reward normalization enabled (gamma={gamma}).")
         print(f"Map: {environment.map_name}")
         if environment.followers:
             print(f"Follower control: {environment.follower_control}")
@@ -85,18 +103,18 @@ def run_training(experiment, *, resume_from=None, new_run=False, smoke=False):
                 print(f"Neighbor velocity: {environment.neighbor_velocity}")
         else:
             print("Followers disabled (three leaders only).")
-        callbacks = [FormationMetrics()]
-        run_dir = None
-        if not smoke:
-            run_dir, continuing, settings = _start_run(resources, experiment, resume_from, new_run)
-            frequency = max(experiment.training.checkpoint_steps // num_envs, 1)
-            callbacks.append(CheckpointCallback(frequency, str(run_dir / "checkpoints")))
-
         if resume_from:
             model = load_policy(resume_from, env=env, **options)
         else:
             model = PPO("MultiInputPolicy", env, policy_kwargs=policy_kwargs(), **options)
-        if run_dir is not None:
+        _restore_reward_normalization(model, settings)
+
+        callbacks = [FormationMetrics()]
+        run_dir = None
+        if not smoke:
+            run_dir, continuing = _start_run(resources, experiment, settings, resume_from, new_run)
+            frequency = max(experiment.training.checkpoint_steps // num_envs, 1)
+            callbacks.append(CheckpointCallback(frequency, str(run_dir / "checkpoints")))
             if continuing:
                 check_checkpoint(run_dir, model.num_timesteps)
             record_settings(run_dir, settings)

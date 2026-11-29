@@ -28,6 +28,7 @@ ppo:
   open_learning_rate: 0.0001
   ent_coef: 0.001
   open_ent_coef: 0.0005
+  normalize_reward: true
 
 evaluation:
   seeds: [
