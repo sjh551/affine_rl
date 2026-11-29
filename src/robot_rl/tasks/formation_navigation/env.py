@@ -160,7 +160,7 @@ class FormationPyBulletEnv(gym.Env):
         return self.world.advance(self.task.physics_substeps, self._control_stride, update_followers)
 
     def _action_frame(self, center):
-        """Align the policy's forward axis with the virtual goal each step."""
+        """Build the shared action and observation frame for this centroid."""
         direction = self._virtual_goal - center
         distance = np.linalg.norm(direction)
         if distance < 1e-6:
@@ -219,8 +219,10 @@ class FormationPyBulletEnv(gym.Env):
         return None
 
     def _observe(self, states):
-        self.world.draw_formation(states[0], self._active_edges)
-        return self.observations.encode(states, goal=self._goal, frame=self._frame, heading=self._heading,
+        positions = states[0]
+        self.world.draw_formation(positions, self._active_edges)
+        frame = self._action_frame(positions.mean(axis=0))
+        return self.observations.encode(states, goal=self._goal, frame=frame, nominal_frame=self._frame,
                                         previous_action=self._previous_action)
 
     @property

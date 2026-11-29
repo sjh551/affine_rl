@@ -20,7 +20,7 @@ class EnvironmentTests(unittest.TestCase):
         first, info = env.reset(seed=13)
         self.assertEqual(info, {})
         self.assertEqual(env.action_space.shape, (6,))
-        self.assertEqual(first["kinematics"].shape, (29,))
+        self.assertEqual(first["kinematics"].shape, (33,))
         self.assertEqual(first["lidar"].shape, (3, 5, 60))
         for key, value in env.reset(seed=13)[0].items():
             np.testing.assert_array_equal(first[key], value)
@@ -30,7 +30,7 @@ class EnvironmentTests(unittest.TestCase):
         self.assertTrue(np.isfinite(reward))
         self.assertFalse(terminated or truncated)
         self.assertEqual(info["reason"], "")
-        np.testing.assert_array_equal(obs["kinematics"][-6:], action)
+        np.testing.assert_array_equal(obs["kinematics"][23:29], action)
 
     def test_leaders_only_keeps_initial_leader_positions_and_uses_their_centroid(self):
         env = self.make_env(enable_obstacles=False, enable_followers=False)
@@ -41,7 +41,7 @@ class EnvironmentTests(unittest.TestCase):
         self.assertEqual(len(env.world.robot_ids), 3)
         np.testing.assert_allclose(leaders, full_team.world.robot_states()[0][:3], atol=2e-5)
         center = leaders.mean(axis=0)
-        expected_goal = (env._goal - center) @ env._frame.T / env.course.half_extents
+        expected_goal = (env._goal - center) @ env._action_frame(center).T / env.course.half_extents
         np.testing.assert_allclose(obs["kinematics"][:2], expected_goal, atol=1e-6)
         self.assertEqual(env.action_space, full_team.action_space)
         self.assertEqual(env.observation_space, full_team.observation_space)
@@ -66,26 +66,53 @@ class EnvironmentTests(unittest.TestCase):
         with self.assertRaises(ResetNeeded):
             env.step(np.zeros(6))
 
-    def test_forward_action_points_to_virtual_goal_from_current_centroid(self):
-        env = self.make_env(enable_obstacles=False, enable_followers=False)
-        env.reset(seed=13)
-        positions, velocities, yaws, yaw_rates = env.world.robot_states()
-        fixed_frame = env._frame.copy()
-        np.testing.assert_allclose(env._virtual_goal - env._goal, 4.0 * fixed_frame[0], atol=1e-12)
-        shifted = positions + 3.0 * fixed_frame[1]
-        center = shifted.mean(axis=0)
-        direction = env._virtual_goal - center
-        expected = direction / np.linalg.norm(direction)
-        with (
-            patch.object(env.world, "robot_states", return_value=(shifted, velocities, yaws, yaw_rates)),
-            patch.object(env.world, "command_robots") as command,
-            patch.object(env.world, "advance", return_value=None),
-        ):
-            obs, _, _, _, _ = env.step(np.tile([1.0, 0.0], 3))
-        np.testing.assert_allclose(command.call_args.args[1], np.tile(expected, (3, 1)), atol=1e-12)
-        np.testing.assert_array_equal(env._frame, fixed_frame)
-        np.testing.assert_allclose(obs["kinematics"][:2], (env._goal - center) @ fixed_frame.T / env.course.half_extents)
-        np.testing.assert_array_equal(env._action_frame(env._virtual_goal), fixed_frame)
+    def test_actions_and_observations_share_virtual_goal_frame(self):
+        for followers in (False, True):
+            with self.subTest(followers=followers):
+                env = self.make_env(enable_obstacles=False, enable_followers=followers)
+                env.reset(seed=13)
+                positions, velocities, yaws, yaw_rates = env.world.robot_states()
+                fixed_frame = env._frame.copy()
+                np.testing.assert_allclose(env._virtual_goal - env._goal, 4.0 * fixed_frame[0], atol=1e-12)
+                shifted = positions + 3.0 * fixed_frame[1]
+                shifted[3:] += fixed_frame[1]  # Actual and affine-reference centroids differ.
+                shifted[1] += 0.5 * fixed_frame[1]  # Deform a measured edge without moving the reference.
+                center = shifted.mean(axis=0)
+                direction = env._virtual_goal - center
+                forward = direction / np.linalg.norm(direction)
+                frame = np.array([forward, [-forward[1], forward[0]]])
+                velocities[:3] = forward
+                with (
+                    patch.object(env.world, "robot_states", return_value=(shifted, velocities, yaws, yaw_rates)),
+                    patch.object(env.world, "command_robots") as command,
+                    patch.object(env.world, "advance", return_value=None),
+                    patch.object(env.world, "ray_fractions", side_effect=lambda origins, _: np.ones(
+                        len(origins), dtype=np.float32)) as rays,
+                ):
+                    obs, _, _, _, info = env.step(np.tile([1.0, 0.0], 3))
+
+                np.testing.assert_allclose(command.call_args.args[1], np.tile(forward, (3, 1)), atol=1e-12)
+                goal_vector = env._goal - center
+                kinematics = obs["kinematics"]
+                np.testing.assert_allclose(kinematics[:2], goal_vector @ frame.T / env.course.half_extents, atol=1e-6)
+                offsets = (shifted[:3] - center) @ frame.T / env.formation.scale
+                np.testing.assert_allclose(kinematics[2:8], offsets.ravel(), atol=1e-6)
+                nominal_edges = np.array([[1, -1], [1, 1]]) @ fixed_frame @ frame.T
+                np.testing.assert_allclose(kinematics[29:33], nominal_edges.ravel(), atol=1e-6)
+                self.assertGreater(np.linalg.norm(nominal_edges[0] - (offsets[0] - offsets[1])), 0.3)
+                np.testing.assert_allclose(kinematics[8:14], [1, 0] * 3, atol=1e-6)
+                yaw_error = np.arctan2(forward[1], forward[0]) - yaws[:3]
+                attitudes = np.column_stack((np.sin(yaw_error), np.cos(yaw_error), yaw_rates[:3]))
+                np.testing.assert_allclose(kinematics[14:23], attitudes.ravel(), atol=1e-6)
+                origins, ends = rays.call_args.args
+                np.testing.assert_allclose(ends[90, :2] - origins[90, :2], 7.0 * forward, atol=1e-12)
+
+                expected_alignment = -3 * env.task.reward.velocity_alignment * (
+                    1 - forward @ goal_vector / np.linalg.norm(goal_vector)
+                )
+                self.assertAlmostEqual(info["reward_terms"]["velocity_alignment"], expected_alignment)
+                np.testing.assert_array_equal(env._frame, fixed_frame)
+                np.testing.assert_array_equal(env._action_frame(env._virtual_goal), fixed_frame)
 
     def test_success_terminates(self):
         env = self.make_env(enable_obstacles=False, max_steps=1)

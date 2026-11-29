@@ -88,6 +88,8 @@ class EnvironmentConfig:
         settings = dict(stage=self.stage, map=self.map_name, walls=self.walls,
                         follower_control=self.follower_control, neighbor_velocity=self.neighbor_velocity,
                         virtual_goal_offset=DEFAULT_TASK.virtual_goal_offset,
+                        observation_frame="virtual_goal",
+                        nominal_leader_reference="episode_start",
                         reward_weights=asdict(DEFAULT_TASK.reward))
         if self.max_steps != DEFAULT_TASK.max_steps:
             settings["max_steps"] = self.max_steps
