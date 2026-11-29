@@ -84,11 +84,12 @@ class FormationPyBulletEnv(gym.Env):
         super().reset(seed=seed)
         self._needs_reset = True
         start, goal = self.course.sample_endpoints(self.np_random)
-        start, self._goal = np.asarray(start), np.asarray(goal)
+        start, self._goal = np.asarray(start), np.asarray(goal) # in the world sys
         direction = self._goal - start
-        self._heading = np.arctan2(direction[1], direction[0])
+        self._heading = np.arctan2(direction[1], direction[0])  # theta
         forward = direction / np.linalg.norm(direction) # c,s
         self._frame = np.array([forward, [-forward[1], forward[0]]])
+        self._virtual_goal = self._goal + self.task.virtual_goal_offset * forward
         initial = self.formation.nominal[:self.num_robots] @ self._frame + start
 
         obstacle_seed = int(self.np_random.integers(2**32)) if self.enable_obstacles else None
@@ -117,8 +118,7 @@ class FormationPyBulletEnv(gym.Env):
         self._previous_action = action
         self._steps += 1
 
-        velocities = limit_speed(action.reshape(self.n_leaders, 2) @ self._frame, self.task.leader_speed)
-        contact = self._advance_control(velocities)
+        contact = self._advance_control(action.reshape(self.n_leaders, 2))
         states = self.world.robot_states()
         positions = states[0]
         formation = self._measure_formation(positions)
@@ -144,8 +144,10 @@ class FormationPyBulletEnv(gym.Env):
         }
         return self._observe(states), terms.total, terminated, truncated, info
 
-    def _advance_control(self, leader_velocities):
+    def _advance_control(self, local_actions):
         initial = self.world.robot_states()
+        frame = self._action_frame(initial[0].mean(axis=0))
+        leader_velocities = limit_speed(local_actions @ frame, self.task.leader_speed)
         self.world.command_robots(0, leader_velocities, initial[2], self._heading)
         if self._follower_control is None:
             return self.world.advance(self.task.physics_substeps, self._control_stride, None)
@@ -156,6 +158,15 @@ class FormationPyBulletEnv(gym.Env):
             self.world.command_robots(self.n_leaders, commands, yaws, self._heading)
 
         return self.world.advance(self.task.physics_substeps, self._control_stride, update_followers)
+
+    def _action_frame(self, center):
+        """Align the policy's forward axis with the virtual goal each step."""
+        direction = self._virtual_goal - center
+        distance = np.linalg.norm(direction)
+        if distance < 1e-6:
+            return self._frame
+        forward = direction / distance
+        return np.array([forward, [-forward[1], forward[0]]])
 
     def _measure_formation(self, positions):
         leaders = positions[:self.n_leaders]

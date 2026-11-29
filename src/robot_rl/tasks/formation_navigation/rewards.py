@@ -42,9 +42,9 @@ def reward_terms(step: RewardInputs, weights: RewardWeights = DEFAULT_TASK.rewar
     """Return the signed, weighted contribution of each reward term."""
     distance = float(np.linalg.norm(step.goal_vector))
     alignment = 0.0
-    if distance > weights.alignment_goal_distance:
+    if distance > weights.alignment_goal_distance:  # 距离大于预设阈值
         speeds = np.linalg.norm(step.leader_velocities, axis=1)
-        moving = speeds > weights.alignment_min_speed
+        moving = speeds > weights.alignment_min_speed   # 判断是否在运动
         direction_cosines = (step.leader_velocities[moving] @ (step.goal_vector / distance)) / speeds[moving]
         alignment = float(np.sum(1.0 - np.clip(direction_cosines, -1.0, 1.0)))
     tracking_excess = np.maximum(step.follower_errors - weights.tracking_tolerance, 0.0)

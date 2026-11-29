@@ -14,7 +14,7 @@ class ObservationEncoder:
     def __init__(self, formation, world, arena, leader_speed):
         self.formation = formation
         self.world = world
-        self.arena = arena
+        self.arena = arena  # 场地的半长和半宽
         self.leader_speed = leader_speed
         count = formation.n_leaders
         self.space = spaces.Dict({
@@ -34,7 +34,7 @@ class ObservationEncoder:
         leaders = positions[:count]
         reference = leaders if len(positions) == count else self.formation.desired_positions(leaders)
         center = reference.mean(axis=0)
-        relative_goal = (goal - center) @ frame.T / self.arena
+        relative_goal = (goal - center) @ frame.T / self.arena  # transform to target sys
         offsets = (leaders - center) @ frame.T / self.formation.scale
         leader_velocities = velocities[:count] @ frame.T / self.leader_speed
         yaw_error = yaws[:count] - heading

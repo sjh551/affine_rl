@@ -44,6 +44,12 @@ class Ranger:
         self._drive(0.0, 0.0, 0.0)
 
     def state(self):
+        """
+        底盘原点的世界坐标
+        底盘原点的速度
+        机器人基座坐标系相对于世界坐标系的航向角
+        底盘绕世界z轴的角速度
+        """
         com, orientation = p.getBasePositionAndOrientation(self.body, physicsClientId=self.client)
         linear, angular = p.getBaseVelocity(self.body, physicsClientId=self.client)
         # Bullet reports the center of mass. Formation coordinates use the base link origin.
@@ -59,9 +65,12 @@ class Ranger:
         return boxes[:, 0].min(axis=0), boxes[:, 1].max(axis=0)
 
     def command(self, velocity, yaw, heading):
+        """
+        transform the vel in world sys to the body sys and drive car's four wheels
+        """
         c, s = np.cos(yaw), np.sin(yaw)
         vx, vy = velocity
-        yaw_error = (heading - yaw + np.pi) % (2 * np.pi) - np.pi
+        yaw_error = (heading - yaw + np.pi) % (2 * np.pi) - np.pi   # 车头从当前航向 yaw 转到目标航向 heading，走最短路径需要转多少弧度
         omega = np.clip(2 * yaw_error, -1.0, 1.0)
         self._drive(c * vx + s * vy, -s * vx + c * vy, omega)
 

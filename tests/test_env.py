@@ -66,6 +66,27 @@ class EnvironmentTests(unittest.TestCase):
         with self.assertRaises(ResetNeeded):
             env.step(np.zeros(6))
 
+    def test_forward_action_points_to_virtual_goal_from_current_centroid(self):
+        env = self.make_env(enable_obstacles=False, enable_followers=False)
+        env.reset(seed=13)
+        positions, velocities, yaws, yaw_rates = env.world.robot_states()
+        fixed_frame = env._frame.copy()
+        np.testing.assert_allclose(env._virtual_goal - env._goal, 4.0 * fixed_frame[0], atol=1e-12)
+        shifted = positions + 3.0 * fixed_frame[1]
+        center = shifted.mean(axis=0)
+        direction = env._virtual_goal - center
+        expected = direction / np.linalg.norm(direction)
+        with (
+            patch.object(env.world, "robot_states", return_value=(shifted, velocities, yaws, yaw_rates)),
+            patch.object(env.world, "command_robots") as command,
+            patch.object(env.world, "advance", return_value=None),
+        ):
+            obs, _, _, _, _ = env.step(np.tile([1.0, 0.0], 3))
+        np.testing.assert_allclose(command.call_args.args[1], np.tile(expected, (3, 1)), atol=1e-12)
+        np.testing.assert_array_equal(env._frame, fixed_frame)
+        np.testing.assert_allclose(obs["kinematics"][:2], (env._goal - center) @ fixed_frame.T / env.course.half_extents)
+        np.testing.assert_array_equal(env._action_frame(env._virtual_goal), fixed_frame)
+
     def test_success_terminates(self):
         env = self.make_env(enable_obstacles=False, max_steps=1)
         env.reset(seed=2)

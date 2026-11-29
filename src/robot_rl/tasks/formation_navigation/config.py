@@ -37,8 +37,9 @@ class TaskConfig:
     minimum_team_distance: float = 0.7
     leader_speed: float = 1.0
     follower_speed: float = 1.3
+    virtual_goal_offset: float = 4.0
     physics_time_step: float = 1 / 240
-    physics_substeps: int = 24
+    physics_substeps: int = 24  # one action's substeps
     distributed_substeps: int = 4
     reward: RewardWeights = RewardWeights()
 
@@ -86,6 +87,7 @@ class EnvironmentConfig:
     def run_settings(self):
         settings = dict(stage=self.stage, map=self.map_name, walls=self.walls,
                         follower_control=self.follower_control, neighbor_velocity=self.neighbor_velocity,
+                        virtual_goal_offset=DEFAULT_TASK.virtual_goal_offset,
                         reward_weights=asdict(DEFAULT_TASK.reward))
         if self.max_steps != DEFAULT_TASK.max_steps:
             settings["max_steps"] = self.max_steps
