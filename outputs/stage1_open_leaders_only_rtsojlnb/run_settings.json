@@ -4,6 +4,7 @@
   "walls": true,
   "follower_control": "centralized",
   "neighbor_velocity": "measured",
+  "virtual_goal_offset": 4.0,
   "reward_weights": {
     "progress": 10.0,
     "step_cost": 0.1,

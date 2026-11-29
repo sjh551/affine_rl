@@ -1,0 +1,948 @@
+{
+  "task": {
+    "stage": 1,
+    "map": "open",
+    "walls": true,
+    "follower_control": "centralized",
+    "neighbor_velocity": "measured",
+    "virtual_goal_offset": 4.0,
+    "reward_weights": {
+      "progress": 10.0,
+      "step_cost": 0.1,
+      "velocity_alignment": 0.1,
+      "alignment_goal_distance": 2.0,
+      "alignment_min_speed": 0.1,
+      "tracking_error": 5.0,
+      "tracking_tolerance": 0.5,
+      "shape_error": 1.0,
+      "shape_penalty_radius": 8.0,
+      "shape_tolerance": 0.5,
+      "prediction_horizon": 0.5,
+      "predicted_clearance": 10.0,
+      "predicted_warning_distance": 0.7,
+      "obstacle_proximity": 0.1,
+      "surface_warning_distance": 0.5,
+      "surface_distance_floor": 0.03,
+      "success_bonus": 150.0,
+      "collision_cost": 50.0
+    },
+    "followers": false
+  },
+  "episodes": [
+    {
+      "seed": 1000,
+      "steps": 297,
+      "return": 371.7753492326399,
+      "success": true,
+      "reason": "Success",
+      "mean_tracking_error_m": 0.0,
+      "final_goal_distance_m": 1.9802567361445906
+    },
+    {
+      "seed": 1001,
+      "steps": 289,
+      "return": 376.8505051185034,
+      "success": true,
+      "reason": "Success",
+      "mean_tracking_error_m": 0.0,
+      "final_goal_distance_m": 1.9391041709882362
+    },
+    {
+      "seed": 1002,
+      "steps": 301,
+      "return": 370.9702037439242,
+      "success": true,
+      "reason": "Success",
+      "mean_tracking_error_m": 0.0,
+      "final_goal_distance_m": 1.9615691867210467
+    },
+    {
+      "seed": 1003,
+      "steps": 300,
+      "return": 371.63285401544,
+      "success": true,
+      "reason": "Success",
+      "mean_tracking_error_m": 0.0,
+      "final_goal_distance_m": 1.941548538645639
+    },
+    {
+      "seed": 1004,
+      "steps": 303,
+      "return": 367.09718752154663,
+      "success": true,
+      "reason": "Success",
+      "mean_tracking_error_m": 0.0,
+      "final_goal_distance_m": 1.9727111087614342
+    },
+    {
+      "seed": 1005,
+      "steps": 294,
+      "return": 371.1417231617763,
+      "success": true,
+      "reason": "Success",
+      "mean_tracking_error_m": 0.0,
+      "final_goal_distance_m": 1.9974882053780216
+    },
+    {
+      "seed": 1006,
+      "steps": 297,
+      "return": 371.3149740315679,
+      "success": true,
+      "reason": "Success",
+      "mean_tracking_error_m": 0.0,
+      "final_goal_distance_m": 1.9412405148788638
+    },
+    {
+      "seed": 1007,
+      "steps": 297,
+      "return": 375.1787538231377,
+      "success": true,
+      "reason": "Success",
+      "mean_tracking_error_m": 0.0,
+      "final_goal_distance_m": 1.981167393561593
+    },
+    {
+      "seed": 1008,
+      "steps": 275,
+      "return": 379.65104824305195,
+      "success": true,
+      "reason": "Success",
+      "mean_tracking_error_m": 0.0,
+      "final_goal_distance_m": 1.98862627351531
+    },
+    {
+      "seed": 1009,
+      "steps": 299,
+      "return": 368.3404195595061,
+      "success": true,
+      "reason": "Success",
+      "mean_tracking_error_m": 0.0,
+      "final_goal_distance_m": 1.9598685252405115
+    },
+    {
+      "seed": 1010,
+      "steps": 281,
+      "return": 383.69066084217843,
+      "success": true,
+      "reason": "Success",
+      "mean_tracking_error_m": 0.0,
+      "final_goal_distance_m": 1.9707496407832623
+    },
+    {
+      "seed": 1011,
+      "steps": 300,
+      "return": 367.7027821123197,
+      "success": true,
+      "reason": "Success",
+      "mean_tracking_error_m": 0.0,
+      "final_goal_distance_m": 1.977265205422451
+    },
+    {
+      "seed": 1012,
+      "steps": 283,
+      "return": 376.09670868702386,
+      "success": true,
+      "reason": "Success",
+      "mean_tracking_error_m": 0.0,
+      "final_goal_distance_m": 1.9400442636176445
+    },
+    {
+      "seed": 1013,
+      "steps": 305,
+      "return": 367.53440429459306,
+      "success": true,
+      "reason": "Success",
+      "mean_tracking_error_m": 0.0,
+      "final_goal_distance_m": 1.9958102997733254
+    },
+    {
+      "seed": 1014,
+      "steps": 279,
+      "return": 382.97593361989055,
+      "success": true,
+      "reason": "Success",
+      "mean_tracking_error_m": 0.0,
+      "final_goal_distance_m": 1.9916866167793925
+    },
+    {
+      "seed": 1015,
+      "steps": 300,
+      "return": 372.29330274266107,
+      "success": true,
+      "reason": "Success",
+      "mean_tracking_error_m": 0.0,
+      "final_goal_distance_m": 1.9645566696018617
+    },
+    {
+      "seed": 1016,
+      "steps": 301,
+      "return": 368.7898493429575,
+      "success": true,
+      "reason": "Success",
+      "mean_tracking_error_m": 0.0,
+      "final_goal_distance_m": 1.9616523922118738
+    },
+    {
+      "seed": 1017,
+      "steps": 296,
+      "return": 372.7746349146173,
+      "success": true,
+      "reason": "Success",
+      "mean_tracking_error_m": 0.0,
+      "final_goal_distance_m": 1.9829511676339628
+    },
+    {
+      "seed": 1018,
+      "steps": 289,
+      "return": 377.54550882612796,
+      "success": true,
+      "reason": "Success",
+      "mean_tracking_error_m": 0.0,
+      "final_goal_distance_m": 1.9668984748981486
+    },
+    {
+      "seed": 1019,
+      "steps": 288,
+      "return": 376.3617541355651,
+      "success": true,
+      "reason": "Success",
+      "mean_tracking_error_m": 0.0,
+      "final_goal_distance_m": 1.9942510515128664
+    },
+    {
+      "seed": 1020,
+      "steps": 296,
+      "return": 369.5599424491785,
+      "success": true,
+      "reason": "Success",
+      "mean_tracking_error_m": 0.0,
+      "final_goal_distance_m": 1.9561474535224357
+    },
+    {
+      "seed": 1021,
+      "steps": 304,
+      "return": 359.5798992956344,
+      "success": true,
+      "reason": "Success",
+      "mean_tracking_error_m": 0.0,
+      "final_goal_distance_m": 1.962879524181597
+    },
+    {
+      "seed": 1022,
+      "steps": 295,
+      "return": 373.57313752369805,
+      "success": true,
+      "reason": "Success",
+      "mean_tracking_error_m": 0.0,
+      "final_goal_distance_m": 1.9480343861667375
+    },
+    {
+      "seed": 1023,
+      "steps": 290,
+      "return": 376.61352372490194,
+      "success": true,
+      "reason": "Success",
+      "mean_tracking_error_m": 0.0,
+      "final_goal_distance_m": 1.9585640592013722
+    },
+    {
+      "seed": 1024,
+      "steps": 286,
+      "return": 378.4303103552713,
+      "success": true,
+      "reason": "Success",
+      "mean_tracking_error_m": 0.0,
+      "final_goal_distance_m": 1.9470177699847009
+    },
+    {
+      "seed": 1025,
+      "steps": 295,
+      "return": 369.76361009628306,
+      "success": true,
+      "reason": "Success",
+      "mean_tracking_error_m": 0.0,
+      "final_goal_distance_m": 1.9596787445348278
+    },
+    {
+      "seed": 1026,
+      "steps": 301,
+      "return": 364.5923506593957,
+      "success": true,
+      "reason": "Success",
+      "mean_tracking_error_m": 0.0,
+      "final_goal_distance_m": 1.9936635068145598
+    },
+    {
+      "seed": 1027,
+      "steps": 303,
+      "return": 363.98897871618624,
+      "success": true,
+      "reason": "Success",
+      "mean_tracking_error_m": 0.0,
+      "final_goal_distance_m": 1.9661223540206574
+    },
+    {
+      "seed": 1028,
+      "steps": 299,
+      "return": 370.8824435770242,
+      "success": true,
+      "reason": "Success",
+      "mean_tracking_error_m": 0.0,
+      "final_goal_distance_m": 1.944935548067674
+    },
+    {
+      "seed": 1029,
+      "steps": 295,
+      "return": 370.74775555267615,
+      "success": true,
+      "reason": "Success",
+      "mean_tracking_error_m": 0.0,
+      "final_goal_distance_m": 1.953765739016771
+    },
+    {
+      "seed": 1030,
+      "steps": 305,
+      "return": 370.944977810909,
+      "success": true,
+      "reason": "Success",
+      "mean_tracking_error_m": 0.0,
+      "final_goal_distance_m": 1.9892193337198973
+    },
+    {
+      "seed": 1031,
+      "steps": 292,
+      "return": 373.3757684004428,
+      "success": true,
+      "reason": "Success",
+      "mean_tracking_error_m": 0.0,
+      "final_goal_distance_m": 1.9572913190789438
+    },
+    {
+      "seed": 1032,
+      "steps": 297,
+      "return": 374.82524946319484,
+      "success": true,
+      "reason": "Success",
+      "mean_tracking_error_m": 0.0,
+      "final_goal_distance_m": 1.9407117158284213
+    },
+    {
+      "seed": 1033,
+      "steps": 295,
+      "return": 373.4799522086828,
+      "success": true,
+      "reason": "Success",
+      "mean_tracking_error_m": 0.0,
+      "final_goal_distance_m": 1.9577368293273782
+    },
+    {
+      "seed": 1034,
+      "steps": 282,
+      "return": 377.17145318548296,
+      "success": true,
+      "reason": "Success",
+      "mean_tracking_error_m": 0.0,
+      "final_goal_distance_m": 1.9920142735264326
+    },
+    {
+      "seed": 1035,
+      "steps": 283,
+      "return": 381.8862919791926,
+      "success": true,
+      "reason": "Success",
+      "mean_tracking_error_m": 0.0,
+      "final_goal_distance_m": 1.9805424527008613
+    },
+    {
+      "seed": 1036,
+      "steps": 300,
+      "return": 371.8644916914777,
+      "success": true,
+      "reason": "Success",
+      "mean_tracking_error_m": 0.0,
+      "final_goal_distance_m": 1.999187491790721
+    },
+    {
+      "seed": 1037,
+      "steps": 305,
+      "return": 368.41091637077784,
+      "success": true,
+      "reason": "Success",
+      "mean_tracking_error_m": 0.0,
+      "final_goal_distance_m": 1.959570547740931
+    },
+    {
+      "seed": 1038,
+      "steps": 303,
+      "return": 367.7939737112292,
+      "success": true,
+      "reason": "Success",
+      "mean_tracking_error_m": 0.0,
+      "final_goal_distance_m": 1.9803474571552642
+    },
+    {
+      "seed": 1039,
+      "steps": 291,
+      "return": 373.5529709908353,
+      "success": true,
+      "reason": "Success",
+      "mean_tracking_error_m": 0.0,
+      "final_goal_distance_m": 1.9542940959694377
+    },
+    {
+      "seed": 1040,
+      "steps": 293,
+      "return": 372.96189500897106,
+      "success": true,
+      "reason": "Success",
+      "mean_tracking_error_m": 0.0,
+      "final_goal_distance_m": 1.9509916865661803
+    },
+    {
+      "seed": 1041,
+      "steps": 303,
+      "return": 369.46602222144253,
+      "success": true,
+      "reason": "Success",
+      "mean_tracking_error_m": 0.0,
+      "final_goal_distance_m": 1.959447523311662
+    },
+    {
+      "seed": 1042,
+      "steps": 294,
+      "return": 374.34330648531994,
+      "success": true,
+      "reason": "Success",
+      "mean_tracking_error_m": 0.0,
+      "final_goal_distance_m": 1.9425798886071208
+    },
+    {
+      "seed": 1043,
+      "steps": 289,
+      "return": 378.6319100502574,
+      "success": true,
+      "reason": "Success",
+      "mean_tracking_error_m": 0.0,
+      "final_goal_distance_m": 1.9517933328475732
+    },
+    {
+      "seed": 1044,
+      "steps": 278,
+      "return": 377.422521235644,
+      "success": true,
+      "reason": "Success",
+      "mean_tracking_error_m": 0.0,
+      "final_goal_distance_m": 1.9555929708678677
+    },
+    {
+      "seed": 1045,
+      "steps": 302,
+      "return": 168.84794346476033,
+      "success": false,
+      "reason": "Crash_Team",
+      "mean_tracking_error_m": 0.0,
+      "final_goal_distance_m": 1.9845990375557634
+    },
+    {
+      "seed": 1046,
+      "steps": 299,
+      "return": 169.59107166724445,
+      "success": false,
+      "reason": "Crash_Team",
+      "mean_tracking_error_m": 0.0,
+      "final_goal_distance_m": 2.1523637148831467
+    },
+    {
+      "seed": 1047,
+      "steps": 300,
+      "return": 367.66356518493455,
+      "success": true,
+      "reason": "Success",
+      "mean_tracking_error_m": 0.0,
+      "final_goal_distance_m": 1.9981242035777387
+    },
+    {
+      "seed": 1048,
+      "steps": 301,
+      "return": 368.8705801578338,
+      "success": true,
+      "reason": "Success",
+      "mean_tracking_error_m": 0.0,
+      "final_goal_distance_m": 1.9822724861704735
+    },
+    {
+      "seed": 1049,
+      "steps": 294,
+      "return": 375.23747762083264,
+      "success": true,
+      "reason": "Success",
+      "mean_tracking_error_m": 0.0,
+      "final_goal_distance_m": 1.9355266927450894
+    },
+    {
+      "seed": 1050,
+      "steps": 302,
+      "return": 364.6935488907215,
+      "success": true,
+      "reason": "Success",
+      "mean_tracking_error_m": 0.0,
+      "final_goal_distance_m": 1.9950762717009793
+    },
+    {
+      "seed": 1051,
+      "steps": 300,
+      "return": 363.79670245333864,
+      "success": true,
+      "reason": "Success",
+      "mean_tracking_error_m": 0.0,
+      "final_goal_distance_m": 1.9695594749961582
+    },
+    {
+      "seed": 1052,
+      "steps": 281,
+      "return": 379.531509035867,
+      "success": true,
+      "reason": "Success",
+      "mean_tracking_error_m": 0.0,
+      "final_goal_distance_m": 1.9817351522254842
+    },
+    {
+      "seed": 1053,
+      "steps": 301,
+      "return": 368.3205392950612,
+      "success": true,
+      "reason": "Success",
+      "mean_tracking_error_m": 0.0,
+      "final_goal_distance_m": 1.936963700512847
+    },
+    {
+      "seed": 1054,
+      "steps": 291,
+      "return": 373.8636337214966,
+      "success": true,
+      "reason": "Success",
+      "mean_tracking_error_m": 0.0,
+      "final_goal_distance_m": 1.994162807754297
+    },
+    {
+      "seed": 1055,
+      "steps": 303,
+      "return": 367.9117666830506,
+      "success": true,
+      "reason": "Success",
+      "mean_tracking_error_m": 0.0,
+      "final_goal_distance_m": 1.9775234494550713
+    },
+    {
+      "seed": 1056,
+      "steps": 302,
+      "return": 367.65041571320194,
+      "success": true,
+      "reason": "Success",
+      "mean_tracking_error_m": 0.0,
+      "final_goal_distance_m": 1.9922796194014845
+    },
+    {
+      "seed": 1057,
+      "steps": 298,
+      "return": 370.13038963633664,
+      "success": true,
+      "reason": "Success",
+      "mean_tracking_error_m": 0.0,
+      "final_goal_distance_m": 1.9971671176209338
+    },
+    {
+      "seed": 1058,
+      "steps": 294,
+      "return": 376.13953248555237,
+      "success": true,
+      "reason": "Success",
+      "mean_tracking_error_m": 0.0,
+      "final_goal_distance_m": 1.9387941000883824
+    },
+    {
+      "seed": 1059,
+      "steps": 299,
+      "return": 369.95956526259687,
+      "success": true,
+      "reason": "Success",
+      "mean_tracking_error_m": 0.0,
+      "final_goal_distance_m": 1.9352669386266035
+    },
+    {
+      "seed": 1060,
+      "steps": 305,
+      "return": 368.8281576896068,
+      "success": true,
+      "reason": "Success",
+      "mean_tracking_error_m": 0.0,
+      "final_goal_distance_m": 1.9848821750391084
+    },
+    {
+      "seed": 1061,
+      "steps": 296,
+      "return": 370.26187733880164,
+      "success": true,
+      "reason": "Success",
+      "mean_tracking_error_m": 0.0,
+      "final_goal_distance_m": 1.9777984614362951
+    },
+    {
+      "seed": 1062,
+      "steps": 301,
+      "return": 370.343627814249,
+      "success": true,
+      "reason": "Success",
+      "mean_tracking_error_m": 0.0,
+      "final_goal_distance_m": 1.9600522185994713
+    },
+    {
+      "seed": 1063,
+      "steps": 276,
+      "return": 378.0039597144788,
+      "success": true,
+      "reason": "Success",
+      "mean_tracking_error_m": 0.0,
+      "final_goal_distance_m": 1.9502982190524356
+    },
+    {
+      "seed": 1064,
+      "steps": 302,
+      "return": 360.8923732280825,
+      "success": true,
+      "reason": "Success",
+      "mean_tracking_error_m": 0.0,
+      "final_goal_distance_m": 1.952790017126882
+    },
+    {
+      "seed": 1065,
+      "steps": 297,
+      "return": 373.16743199968903,
+      "success": true,
+      "reason": "Success",
+      "mean_tracking_error_m": 0.0,
+      "final_goal_distance_m": 1.9757382737817408
+    },
+    {
+      "seed": 1066,
+      "steps": 296,
+      "return": 368.9768157812972,
+      "success": true,
+      "reason": "Success",
+      "mean_tracking_error_m": 0.0,
+      "final_goal_distance_m": 1.9526908749239176
+    },
+    {
+      "seed": 1067,
+      "steps": 295,
+      "return": 367.518378849464,
+      "success": true,
+      "reason": "Success",
+      "mean_tracking_error_m": 0.0,
+      "final_goal_distance_m": 1.9642330223786466
+    },
+    {
+      "seed": 1068,
+      "steps": 299,
+      "return": 166.7126335272605,
+      "success": false,
+      "reason": "Crash_Team",
+      "mean_tracking_error_m": 0.0,
+      "final_goal_distance_m": 1.978916796879091
+    },
+    {
+      "seed": 1069,
+      "steps": 293,
+      "return": 372.0105877321174,
+      "success": true,
+      "reason": "Success",
+      "mean_tracking_error_m": 0.0,
+      "final_goal_distance_m": 1.9329915107141644
+    },
+    {
+      "seed": 1070,
+      "steps": 294,
+      "return": 370.47381783042385,
+      "success": true,
+      "reason": "Success",
+      "mean_tracking_error_m": 0.0,
+      "final_goal_distance_m": 1.9413913159563974
+    },
+    {
+      "seed": 1071,
+      "steps": 277,
+      "return": 379.001816513245,
+      "success": true,
+      "reason": "Success",
+      "mean_tracking_error_m": 0.0,
+      "final_goal_distance_m": 1.9355146508536818
+    },
+    {
+      "seed": 1072,
+      "steps": 300,
+      "return": 169.86267830348146,
+      "success": false,
+      "reason": "Crash_Team",
+      "mean_tracking_error_m": 0.0,
+      "final_goal_distance_m": 2.112993558284771
+    },
+    {
+      "seed": 1073,
+      "steps": 296,
+      "return": 372.0011211203717,
+      "success": true,
+      "reason": "Success",
+      "mean_tracking_error_m": 0.0,
+      "final_goal_distance_m": 1.9934182214941865
+    },
+    {
+      "seed": 1074,
+      "steps": 288,
+      "return": 378.24713051850836,
+      "success": true,
+      "reason": "Success",
+      "mean_tracking_error_m": 0.0,
+      "final_goal_distance_m": 1.9739509044163408
+    },
+    {
+      "seed": 1075,
+      "steps": 293,
+      "return": 372.56798830567385,
+      "success": true,
+      "reason": "Success",
+      "mean_tracking_error_m": 0.0,
+      "final_goal_distance_m": 1.9249709093993683
+    },
+    {
+      "seed": 1076,
+      "steps": 305,
+      "return": 369.78190961630673,
+      "success": true,
+      "reason": "Success",
+      "mean_tracking_error_m": 0.0,
+      "final_goal_distance_m": 1.9790379319726847
+    },
+    {
+      "seed": 1077,
+      "steps": 298,
+      "return": 369.98864799939406,
+      "success": true,
+      "reason": "Success",
+      "mean_tracking_error_m": 0.0,
+      "final_goal_distance_m": 1.9675967035268485
+    },
+    {
+      "seed": 1078,
+      "steps": 300,
+      "return": 365.59310575123266,
+      "success": true,
+      "reason": "Success",
+      "mean_tracking_error_m": 0.0,
+      "final_goal_distance_m": 1.9969092683557101
+    },
+    {
+      "seed": 1079,
+      "steps": 294,
+      "return": 375.25786582906164,
+      "success": true,
+      "reason": "Success",
+      "mean_tracking_error_m": 0.0,
+      "final_goal_distance_m": 1.9912699074783866
+    },
+    {
+      "seed": 1080,
+      "steps": 298,
+      "return": 168.10155330063193,
+      "success": false,
+      "reason": "Crash_Team",
+      "mean_tracking_error_m": 0.0,
+      "final_goal_distance_m": 2.1019582025794303
+    },
+    {
+      "seed": 1081,
+      "steps": 294,
+      "return": 373.7828661078464,
+      "success": true,
+      "reason": "Success",
+      "mean_tracking_error_m": 0.0,
+      "final_goal_distance_m": 1.9713241964187083
+    },
+    {
+      "seed": 1082,
+      "steps": 291,
+      "return": 373.51708190937177,
+      "success": true,
+      "reason": "Success",
+      "mean_tracking_error_m": 0.0,
+      "final_goal_distance_m": 1.9594789479102013
+    },
+    {
+      "seed": 1083,
+      "steps": 298,
+      "return": 370.8260375436721,
+      "success": true,
+      "reason": "Success",
+      "mean_tracking_error_m": 0.0,
+      "final_goal_distance_m": 1.9821119917340437
+    },
+    {
+      "seed": 1084,
+      "steps": 304,
+      "return": 345.9839887453345,
+      "success": true,
+      "reason": "Success",
+      "mean_tracking_error_m": 0.0,
+      "final_goal_distance_m": 1.9765439987613034
+    },
+    {
+      "seed": 1085,
+      "steps": 302,
+      "return": 167.90900116056324,
+      "success": false,
+      "reason": "Crash_Team",
+      "mean_tracking_error_m": 0.0,
+      "final_goal_distance_m": 2.016180020373297
+    },
+    {
+      "seed": 1086,
+      "steps": 283,
+      "return": 383.1881350400174,
+      "success": true,
+      "reason": "Success",
+      "mean_tracking_error_m": 0.0,
+      "final_goal_distance_m": 1.9729862280566575
+    },
+    {
+      "seed": 1087,
+      "steps": 304,
+      "return": 346.3527767886896,
+      "success": true,
+      "reason": "Success",
+      "mean_tracking_error_m": 0.0,
+      "final_goal_distance_m": 1.9890469755658466
+    },
+    {
+      "seed": 1088,
+      "steps": 302,
+      "return": 370.4886047545695,
+      "success": true,
+      "reason": "Success",
+      "mean_tracking_error_m": 0.0,
+      "final_goal_distance_m": 1.9878620585177968
+    },
+    {
+      "seed": 1089,
+      "steps": 298,
+      "return": 374.7288856529616,
+      "success": true,
+      "reason": "Success",
+      "mean_tracking_error_m": 0.0,
+      "final_goal_distance_m": 1.9635931461589133
+    },
+    {
+      "seed": 1090,
+      "steps": 298,
+      "return": 369.8960360469822,
+      "success": true,
+      "reason": "Success",
+      "mean_tracking_error_m": 0.0,
+      "final_goal_distance_m": 1.9978796473963487
+    },
+    {
+      "seed": 1091,
+      "steps": 304,
+      "return": 355.19134057735243,
+      "success": true,
+      "reason": "Success",
+      "mean_tracking_error_m": 0.0,
+      "final_goal_distance_m": 1.9658871386770613
+    },
+    {
+      "seed": 1092,
+      "steps": 280,
+      "return": 382.1373502349835,
+      "success": true,
+      "reason": "Success",
+      "mean_tracking_error_m": 0.0,
+      "final_goal_distance_m": 1.951784271438941
+    },
+    {
+      "seed": 1093,
+      "steps": 299,
+      "return": 371.1428982895577,
+      "success": true,
+      "reason": "Success",
+      "mean_tracking_error_m": 0.0,
+      "final_goal_distance_m": 1.9381875043739136
+    },
+    {
+      "seed": 1094,
+      "steps": 286,
+      "return": 376.19114272846207,
+      "success": true,
+      "reason": "Success",
+      "mean_tracking_error_m": 0.0,
+      "final_goal_distance_m": 1.9418344248707051
+    },
+    {
+      "seed": 1095,
+      "steps": 303,
+      "return": 351.7120129114419,
+      "success": true,
+      "reason": "Success",
+      "mean_tracking_error_m": 0.0,
+      "final_goal_distance_m": 1.9688263733700635
+    },
+    {
+      "seed": 1096,
+      "steps": 274,
+      "return": 378.35884404107264,
+      "success": true,
+      "reason": "Success",
+      "mean_tracking_error_m": 0.0,
+      "final_goal_distance_m": 1.9414843890211992
+    },
+    {
+      "seed": 1097,
+      "steps": 300,
+      "return": 366.33218483640746,
+      "success": true,
+      "reason": "Success",
+      "mean_tracking_error_m": 0.0,
+      "final_goal_distance_m": 1.983842267481732
+    },
+    {
+      "seed": 1098,
+      "steps": 303,
+      "return": 169.6400903727413,
+      "success": false,
+      "reason": "Crash_Team",
+      "mean_tracking_error_m": 0.0,
+      "final_goal_distance_m": 2.0316877506323174
+    },
+    {
+      "seed": 1099,
+      "steps": 297,
+      "return": 372.07422801945535,
+      "success": true,
+      "reason": "Success",
+      "mean_tracking_error_m": 0.0,
+      "final_goal_distance_m": 1.9902903840782786
+    }
+  ],
+  "summary": {
+    "episodes": 100,
+    "success_rate": 0.93,
+    "collision_rate": 0.07,
+    "timeout_rate": 0.0,
+    "mean_return": 357.1283743653083,
+    "mean_steps": 295.38,
+    "mean_tracking_error_m": 0.0,
+    "mean_final_goal_distance_m": 1.9732322606702142,
+    "termination_counts": {
+      "Success": 93,
+      "Crash_Team": 7
+    }
+  },
+  "checkpoint": "/home/sjh/workspace/affine_rl/outputs/stage1_open_leaders_only_rtsojlnb/ppo_affine.zip"
+}
