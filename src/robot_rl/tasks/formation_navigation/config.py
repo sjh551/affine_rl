@@ -56,6 +56,7 @@ class EnvironmentConfig:
     neighbor_velocity: str = "measured"
     max_steps: int = DEFAULT_TASK.max_steps
     followers: bool = True
+    cbf_qp: bool = False
 
     def validate(self):
         if type(self.stage) is not int or self.stage not in (1, 2):
@@ -66,6 +67,8 @@ class EnvironmentConfig:
             raise ValueError("environment.walls must be true or false.")
         if type(self.followers) is not bool:
             raise ValueError("environment.followers must be true or false.")
+        if type(self.cbf_qp) is not bool:
+            raise ValueError("environment.cbf_qp must be true or false.")
         if self.follower_control not in FOLLOWER_CONTROL_MODES:
             raise ValueError(f"Unknown follower control mode {self.follower_control!r}.")
         if self.neighbor_velocity not in NEIGHBOR_VELOCITY_SOURCES:
@@ -82,7 +85,7 @@ class EnvironmentConfig:
     def env_kwargs(self):
         return dict(enable_obstacles=self.stage == 2, obstacle_map=self.map, enable_walls=self.walls,
                     follower_control_mode=self.follower_control, neighbor_velocity_source=self.neighbor_velocity,
-                    max_steps=self.max_steps, enable_followers=self.followers)
+                    max_steps=self.max_steps, enable_followers=self.followers, cbf_qp=self.cbf_qp)
 
     def run_settings(self):
         settings = dict(stage=self.stage, map=self.map_name, walls=self.walls,
@@ -95,4 +98,6 @@ class EnvironmentConfig:
             settings["max_steps"] = self.max_steps
         if not self.followers:
             settings["followers"] = False
+        if self.cbf_qp:
+            settings["cbf_qp"] = True
         return settings

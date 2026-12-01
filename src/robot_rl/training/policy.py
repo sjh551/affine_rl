@@ -43,7 +43,7 @@ def policy_kwargs():
     }
 
 
-def load_policy(path, **kwargs):
+def load_policy(path, *, algorithm=PPO, **kwargs):
     # Existing SB3 archives refer to the former top-level extractor module.
     sys.modules.setdefault("training_common", sys.modules[__name__])
-    return PPO.load(path, **kwargs)
+    return algorithm.load(path, **kwargs)

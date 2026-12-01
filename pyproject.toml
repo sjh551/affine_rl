@@ -17,6 +17,8 @@ dependencies = [
   "tensorboard>=2.12,<3",
   "filelock>=3.12,<4",
   "PyYAML>=6,<7",
+  "osqp>=1.1,<2",
+  "scipy>=1.10,<2",
 ]
 
 [project.optional-dependencies]

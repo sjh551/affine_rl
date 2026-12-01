@@ -7,6 +7,7 @@ from gymnasium import spaces
 import numpy as np
 
 from robot_rl.controllers.formation import AffineFormation, FollowerController, limit_speed
+from robot_rl.controllers.safety_qp import LeaderSafetyQP
 from robot_rl.maps.layouts import DEFAULT_OBSTACLE_MAP, OBSTACLE_COURSES, OPEN_COURSE
 from robot_rl.sim.world import BulletWorld
 
@@ -30,7 +31,7 @@ class FormationPyBulletEnv(gym.Env):
 
     def __init__(self, render_mode=None, enable_obstacles=True, max_steps=DEFAULT_TASK.max_steps, enable_walls=True,
                  *, follower_control_mode="centralized", neighbor_velocity_source="measured",
-                 obstacle_map=DEFAULT_OBSTACLE_MAP, enable_followers=True):
+                 obstacle_map=DEFAULT_OBSTACLE_MAP, enable_followers=True, cbf_qp=False):
         super().__init__()
         if isinstance(render_mode, bool):
             render_mode = "human" if render_mode else None
@@ -41,7 +42,7 @@ class FormationPyBulletEnv(gym.Env):
         settings = EnvironmentConfig(
             stage=2 if enable_obstacles else 1, map=obstacle_map, walls=bool(enable_walls),
             follower_control=follower_control_mode, neighbor_velocity=neighbor_velocity_source, max_steps=int(max_steps),
-            followers=enable_followers,
+            followers=enable_followers, cbf_qp=cbf_qp,
         )
         settings.validate()
         self.task = DEFAULT_TASK
@@ -72,6 +73,9 @@ class FormationPyBulletEnv(gym.Env):
         self._active_edges = tuple(edge for edge in self.formation.edges if max(edge) < self.num_robots)
         self._pair_indices = np.triu_indices(self.num_robots, k=1)
         self._leader_pairs = np.triu_indices(self.n_leaders, k=1)
+        self._cbf = (LeaderSafetyQP(self.n_leaders, self.task.leader_speed, self.task.minimum_team_distance)
+                     if cbf_qp else None)
+        self._cbf_info = {}
         self.world = BulletWorld(render_mode, self.task.physics_time_step)
         self.observations = ObservationEncoder(
             self.formation, self.world, self.course.half_extents, self.task.leader_speed,
@@ -142,12 +146,27 @@ class FormationPyBulletEnv(gym.Env):
             "reward_terms": asdict(terms),
             "reason": collision or ("Success" if success else "Timeout" if truncated else ""),
         }
+        info.update(self._cbf_info)
         return self._observe(states), terms.total, terminated, truncated, info
 
     def _advance_control(self, local_actions):
         initial = self.world.robot_states()
         frame = self._action_frame(initial[0].mean(axis=0))
-        leader_velocities = limit_speed(local_actions @ frame, self.task.leader_speed)
+        if self._cbf is None:
+            leader_velocities = limit_speed(local_actions @ frame, self.task.leader_speed)
+        else:
+            leaders = initial[0][:self.n_leaders]
+            distances, normals = self.world.obstacle_barriers(leaders)
+            context = self._cbf.context(leaders, frame, self._goal - initial[0].mean(axis=0), distances, normals)
+            nominal = limit_speed(local_actions, self.task.leader_speed).ravel()
+            result = self._cbf.project(nominal, context)
+            leader_velocities = result.action.reshape(self.n_leaders, 2) @ frame
+            self._cbf_info = {
+                "cbf_context": context,
+                "cbf_correction": float(np.linalg.norm(result.action - nominal)),
+                "cbf_slack": result.slack,
+                "cbf_solver_failed": result.failed,
+            }
         self.world.command_robots(0, leader_velocities, initial[2], self._heading)
         if self._follower_control is None:
             return self.world.advance(self.task.physics_substeps, self._control_stride, None)

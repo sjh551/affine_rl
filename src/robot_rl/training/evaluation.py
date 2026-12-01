@@ -14,15 +14,23 @@ from .policy import load_policy
 def _run_episode(env, model, seed):
     obs, _ = env.reset(seed=seed)
     episode_return = tracking_sum = 0.0
+    qp_corrections = qp_slack_steps = qp_solver_failures = 0
+    qp_correction_sum = 0.0
     steps = 0
     while True:
         action, _ = model.predict(obs, deterministic=True)
         obs, reward, terminated, truncated, info = env.step(action)
         episode_return += reward
         tracking_sum += info["formation_error"]
+        if "cbf_context" in info:
+            correction = info["cbf_correction"]
+            qp_correction_sum += correction
+            qp_corrections += correction > 1e-4
+            qp_slack_steps += info["cbf_slack"] > 1e-4
+            qp_solver_failures += info["cbf_solver_failed"]
         steps += 1
         if terminated or truncated:
-            return {
+            episode = {
                 "seed": seed,
                 "steps": steps,
                 "return": episode_return,
@@ -31,6 +39,10 @@ def _run_episode(env, model, seed):
                 "mean_tracking_error_m": tracking_sum / steps,
                 "final_goal_distance_m": info["goal_distance"],
             }
+            if "cbf_context" in info:
+                episode.update(cbf_intervention_rate=qp_corrections / steps, cbf_mean_correction=qp_correction_sum / steps,
+                               cbf_slack_rate=qp_slack_steps / steps, cbf_solver_failures=qp_solver_failures)
+            return episode
 
 
 def _evaluate_chunk(args):
@@ -58,7 +70,7 @@ def evaluate_policy(checkpoint, environment, seeds, device="cpu", num_envs=1):
         episodes = [episode for batch in batches for episode in batch]
     reasons = Counter(episode["reason"] for episode in episodes)
     collisions = sum(reasons[key] for key in ("Crash_Obstacle", "Crash_Team", "Wall_Out"))
-    return {
+    report = {
         "task": environment.run_settings(),
         "episodes": episodes,
         "summary": {
@@ -73,3 +85,8 @@ def evaluate_policy(checkpoint, environment, seeds, device="cpu", num_envs=1):
             "termination_counts": dict(reasons),
         },
     }
+    if environment.cbf_qp:
+        for key in ("cbf_intervention_rate", "cbf_mean_correction", "cbf_slack_rate"):
+            report["summary"][key] = fmean(episode[key] for episode in episodes)
+        report["summary"]["cbf_solver_failures"] = sum(episode["cbf_solver_failures"] for episode in episodes)
+    return report

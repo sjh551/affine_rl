@@ -3,6 +3,7 @@ environment:
   map: car-like
   walls: true
   followers: true
+  cbf_qp: false
   follower_control: centralized
   neighbor_velocity: measured
   max_steps: 1500
@@ -29,6 +30,7 @@ ppo:
   ent_coef: 0.001
   open_ent_coef: 0.0005
   normalize_reward: true
+  cbf_aux_coef: 0.02
 
 evaluation:
   seeds: [

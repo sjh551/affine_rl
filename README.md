@@ -155,6 +155,22 @@ python scripts/play.py --no-obstacles --demo
 
 ## 控制与奖励
 
+### 可微 CBF-QP
+
+训练、评估和回放均支持 `--cbf-qp` 和 `--no-cbf-qp`。默认关闭，也可以在实验 YAML 中设置 `environment.cbf_qp: true`。切换开关会另开训练日志。动作维度和观测维度相同，可用同一个检查点对比。
+
+```powershell
+python scripts/train.py --stage 2 --no-followers --cbf-qp --smoke
+python scripts/evaluate.py "outputs/<运行目录>/ppo_affine.zip" --stage 2 --no-followers --cbf-qp
+python scripts/evaluate.py "outputs/<运行目录>/ppo_affine.zip" --stage 2 --no-followers --no-cbf-qp
+```
+
+QP 修正三位领导者的平面速度，覆盖领导者之间的距离、静态障碍物和围墙。车体用圆盘近似，速度上限用内接多边形约束，CBF 行共用一个非负松弛变量。跟随者沿用原有控制律。当前 QP 基于单积分器近似，评估仍按 PyBullet 的实际碰撞和任务完成情况统计。QP 求解失败时给领导者下发零平移速度，并计入失败指标。
+
+开启 CBF-QP 且 `ppo.cbf_aux_coef > 0` 时，PPO 每批采样后会额外计算一次朝目标的速度损失。损失使用 QP 修正后的领导者速度，并通过 QP 活跃约束的隐式导数更新 actor。设 `ppo.cbf_aux_coef: 0` 可做仅在执行端过滤的对照。TensorBoard 的 `cbf/` 记录动作修正、松弛、求解失败和辅助梯度，评估报告也给出干预率、松弛率及求解失败次数。
+
+### 跟随控制和奖励
+
 `centralized` 根据应力矩阵的跟随映射每 0.1 秒统一计算一次跟随指令。`distributed` 沿原始通信边每 1/60 秒更新一次。用 `--neighbor-velocity measured` 读取邻居实测速度，或用 `command` 读取上一拍广播的限速后速度指令。后者在重置时置零。PPO 的动作和观测频率为 10 Hz。
 
 奖励沿用 `Leader_Follower_RL/train.py` 所用 POMDP 环境的设计，包含目标进度、每步成本、领导车速度朝向、近目标构型、到达奖励和碰撞惩罚。构型项用三条有向边相对标称三角形的偏差均方根。

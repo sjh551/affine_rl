@@ -106,6 +106,29 @@ class BulletWorld:
             clearance = np.minimum(clearance, (self._wall_extents - np.abs(points)).min(axis=1))
         return np.maximum(clearance, 0.0)
 
+    def obstacle_barriers(self, points):
+        """Signed distances and outward normals for each obstacle footprint and wall."""
+        delta = points[:, None] - self._box_centers
+        offsets = np.abs(delta) - self._box_half_extents
+        outside = delta - np.clip(delta, -self._box_half_extents, self._box_half_extents)
+        outside_length = np.linalg.norm(outside, axis=-1)
+        closest_axis = offsets.argmax(axis=-1)
+        inside_normal = np.eye(2)[closest_axis] * np.where(delta < 0, -1, 1)
+        box_normals = np.where(outside_length[..., None] > 0,
+                               outside / np.maximum(outside_length[..., None], 1e-12), inside_normal)
+        box_distances = outside_length + np.minimum(offsets.max(axis=-1), 0)
+
+        circle_delta = points[:, None] - self._circle_centers
+        circle_length = np.linalg.norm(circle_delta, axis=-1)
+        circle_normals = np.where(circle_length[..., None] > 0,
+                                  circle_delta / np.maximum(circle_length[..., None], 1e-12), [1.0, 0.0])
+        distances = [box_distances, circle_length - self._circle_radii]
+        normals = [box_normals, circle_normals]
+        if self._wall_extents is not None:
+            distances.append(np.tile(self._wall_extents, 2) + np.hstack((-points, points)))
+            normals.append(np.broadcast_to(np.vstack((-np.eye(2), np.eye(2))), (len(points), 4, 2)))
+        return np.concatenate(distances, axis=1), np.concatenate(normals, axis=1)
+
     def obstacle_surface_distances(self, search_distance):
         """Return the closest surface distance of each nearby robot–obstacle pair."""
         distances = []

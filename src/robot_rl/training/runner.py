@@ -16,15 +16,25 @@ from robot_rl.tasks.formation_navigation.env import FormationPyBulletEnv
 
 from .policy import load_policy, policy_kwargs
 from .run_logs import check_checkpoint, make_logger, record_experiment, record_settings, save_model, select_run
+from .safety_ppo import SafetyPPO
 
 
 class FormationMetrics(BaseCallback):
+    def _on_rollout_start(self):
+        if isinstance(self.model, SafetyPPO):
+            self.model.cbf_contexts.clear()
+
     def _on_step(self):
         for info in self.locals["infos"]:
             for key in ("goal_distance", "formation_error", "shape_error"):
                 self.logger.record_mean(f"formation/{key}", info[key])
             for key, value in info["reward_terms"].items():
                 self.logger.record_mean(f"reward/{key}", value)
+            if "cbf_context" in info:
+                for key in ("correction", "slack", "solver_failed"):
+                    self.logger.record_mean(f"cbf/{key}", info[f"cbf_{key}"])
+                if isinstance(self.model, SafetyPPO):
+                    self.model.cbf_contexts.append(info["cbf_context"])
         return True
 
 
@@ -91,6 +101,13 @@ def run_training(experiment, *, resume_from=None, new_run=False, smoke=False):
     with ExitStack() as resources:
         resources.callback(env.close)
         settings = environment.run_settings()
+        algorithm = PPO
+        if environment.cbf_qp:
+            settings["cbf_aux_coef"] = experiment.ppo.cbf_aux_coef
+            print(f"Leader CBF-QP enabled (auxiliary coefficient={experiment.ppo.cbf_aux_coef}).")
+            if experiment.ppo.cbf_aux_coef > 0:
+                algorithm = SafetyPPO
+                options["cbf_aux_coef"] = experiment.ppo.cbf_aux_coef
         if experiment.ppo.normalize_reward:
             gamma = experiment.ppo.gamma
             settings["reward_normalization"] = {"gamma": gamma}
@@ -104,9 +121,9 @@ def run_training(experiment, *, resume_from=None, new_run=False, smoke=False):
         else:
             print("Followers disabled (three leaders only).")
         if resume_from:
-            model = load_policy(resume_from, env=env, **options)
+            model = load_policy(resume_from, algorithm=algorithm, env=env, **options)
         else:
-            model = PPO("MultiInputPolicy", env, policy_kwargs=policy_kwargs(), **options)
+            model = algorithm("MultiInputPolicy", env, policy_kwargs=policy_kwargs(), **options)
         _restore_reward_normalization(model, settings)
 
         callbacks = [FormationMetrics()]
