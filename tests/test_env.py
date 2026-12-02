@@ -32,6 +32,29 @@ class EnvironmentTests(unittest.TestCase):
         self.assertEqual(info["reason"], "")
         np.testing.assert_array_equal(obs["kinematics"][23:29], action)
 
+    def test_randomized_car_like_layout_changes_between_resets_and_replays_seed(self):
+        env = self.make_env(obstacle_map="car-like-random")
+
+        def obstacle_bounds():
+            return np.array([p.getAABB(body, physicsClientId=env.physics_client_id)
+                             for body in sorted(env.world.obstacle_ids)])[:, :, :2]
+
+        obs, _ = env.reset(seed=13)
+        first = obstacle_bounds()
+        self.assertEqual(first.shape, (23, 2, 2))
+        self.assertTrue(np.all(np.abs(first) <= [19.001, 13.001]))
+        i, j = np.triu_indices(len(first), k=1)
+        separation = np.maximum(first[i, 0] - first[j, 1], first[j, 0] - first[i, 1])
+        self.assertTrue(np.all(np.max(separation, axis=1) >= 0.999))
+        self.assertIsNone(env.world.contact_reason())
+
+        env.reset()
+        self.assertFalse(np.array_equal(obstacle_bounds(), first))
+        replay, _ = env.reset(seed=13)
+        np.testing.assert_array_equal(obstacle_bounds(), first)
+        for key in obs:
+            np.testing.assert_array_equal(replay[key], obs[key])
+
     def test_leaders_only_keeps_initial_leader_positions_and_uses_their_centroid(self):
         env = self.make_env(enable_obstacles=False, enable_followers=False)
         full_team = self.make_env(enable_obstacles=False)

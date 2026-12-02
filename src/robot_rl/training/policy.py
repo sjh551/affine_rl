@@ -47,3 +47,12 @@ def load_policy(path, *, algorithm=PPO, **kwargs):
     # Existing SB3 archives refer to the former top-level extractor module.
     sys.modules.setdefault("training_common", sys.modules[__name__])
     return algorithm.load(path, **kwargs)
+
+
+def copy_actor(source, target):
+    """Transfer action selection, including the actor's feature encoder and exploration scale."""
+    target.pi_features_extractor.load_state_dict(source.pi_features_extractor.state_dict())
+    target.mlp_extractor.policy_net.load_state_dict(source.mlp_extractor.policy_net.state_dict())
+    target.action_net.load_state_dict(source.action_net.state_dict())
+    with th.no_grad():
+        target.log_std.copy_(source.log_std)

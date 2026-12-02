@@ -245,6 +245,10 @@ class FormationPyBulletEnv(gym.Env):
                                         previous_action=self._previous_action)
 
     @property
+    def goal_position(self):
+        return self._goal.copy()
+
+    @property
     def physics_client_id(self):
         return self.world.client_id
 

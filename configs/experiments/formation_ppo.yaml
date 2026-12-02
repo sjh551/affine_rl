@@ -1,6 +1,6 @@
 environment:
   stage: 2
-  map: car-like
+  map: car-like-random
   walls: true
   followers: true
   cbf_qp: false

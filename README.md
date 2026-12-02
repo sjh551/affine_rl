@@ -21,13 +21,13 @@ python -m unittest discover -s tests -v
 # 1. 冒烟测试：单个 CPU 环境，128 步，不保存产物
 python scripts/train.py --smoke
 
-# 2. 默认训练：读取 configs/experiments/formation_ppo.yaml（stage 2，car-like 地图，500 万步）
+# 2. 默认训练：读取 configs/experiments/formation_ppo.yaml（stage 2，car-like-random 地图，500 万步）
 python scripts/train.py
 python scripts/train.py --config configs/experiments/formation_ppo.yaml
 
 # 3. 课程训练：先在无障碍场地训练（默认 100 万步），再加载该模型进入障碍地图
 python scripts/train.py --stage 1
-python scripts/train.py --resume-from "outputs/<stage1运行目录>/ppo_affine.zip" --stage 2 --map car-like
+python scripts/train.py --resume-from "outputs/<stage1运行目录>/ppo_affine.zip" --stage 2 --map car-like-random
 
 # 4. 切换地图与跟随控制方式
 python scripts/train.py --map forest
@@ -61,7 +61,7 @@ python scripts/play.py --stage 1 --no-followers
 | --- | --- | --- |
 | `--config` | YAML 路径 | 实验配置，默认 `configs/experiments/formation_ppo.yaml`；续训时默认读模型目录的 `experiment.yaml` |
 | `--stage` | `1` / `2` | 1 为无障碍场地，2 为障碍地图 |
-| `--map` | `car-like` / `forest` | stage 2 使用的障碍地图 |
+| `--map` | `car-like-random` / `car-like` / `forest` | stage 2 使用的障碍地图 |
 | `--no-walls` | 开关 | 关闭外圈围墙 |
 | `--followers` / `--no-followers` | 开关 | 启用 / 关闭四台跟随车 |
 | `--follower-control` | `centralized` / `distributed` | 跟随车控制方式 |
@@ -82,7 +82,7 @@ python scripts/play.py --stage 1 --no-followers
 | 段 | 参数 | 默认值 | 说明 |
 | --- | --- | --- | --- |
 | `environment` | `stage` | `2` | 训练阶段 |
-| | `map` | `car-like` | 障碍地图 |
+| | `map` | `car-like-random` | 障碍地图 |
 | | `walls` | `true` | 是否生成围墙 |
 | | `followers` | `true` | 是否生成四台跟随车 |
 | | `follower_control` | `centralized` | 跟随控制方式 |
@@ -119,6 +119,8 @@ python scripts/train.py --resume-from "outputs/<运行目录>/ppo_affine.zip" --
 
 续训、评估和回放会优先读取模型目录的 `experiment.yaml`，也可用 `--config` 显式指定。较早的模型没有配置快照时，请补上对应的场景参数。使用原环境配置续训会接上原 TensorBoard 曲线和累计步数。`--timesteps` 是计划追加的步数，PPO 按完整采样批次更新。也可以从 `checkpoints/` 中恢复。使用 `--new-run` 可另建日志，例如从早于最终模型的检查点开始一条新曲线。
 
+跨阶段加载时迁移动作策略和它的特征提取器。新阶段从 0 开始计步，重新初始化价值网络、优化器和奖励统计，并记录独立的 TensorBoard 曲线。同阶段续训仍可恢复完整状态。旧检查点的阶段从模型统计或运行目录中的配置读取，请保留对应的 `run_settings.json` 或 `experiment.yaml`。
+
 默认实验用 `ppo.normalize_reward: true` 开启训练奖励归一化，折扣因子与 PPO 的 `gamma` 一致。评估、回放和 TensorBoard 的 `rollout/ep_rew_mean`、`reward/*` 继续使用原始奖励。统计量随最终模型和每个定期检查点保存在模型 ZIP 中。归一化训练在任务设置与 `gamma` 相同时会恢复统计量，改变任一设置会重新统计并另开日志。切换归一化开关也会另开日志。
 
 做对照实验时可在 YAML 中设 `ppo.normalize_reward: false`。旧实验的配置缺少该字段时按 `false` 处理。若要用旧权重试验归一化，可复制该运行的 `experiment.yaml`，只将 `ppo.normalize_reward` 设为 `true`，续训时用 `--config` 指定副本。
@@ -129,21 +131,29 @@ python scripts/train.py --resume-from "outputs/<运行目录>/ppo_affine.zip" --
 python scripts/evaluate.py "outputs/<运行目录>/ppo_affine.zip"
 python scripts/evaluate.py "outputs/<运行目录>/ppo_affine.zip" --seeds 1000 1001 --output outputs/evaluation.json
 python scripts/play.py --model "outputs/<运行目录>/ppo_affine.zip"
+python scripts/play.py --map car-like-random --seed 1000
 python scripts/play.py --map forest
 python scripts/play.py --no-obstacles --demo
 ```
 
 评估默认用 YAML 中的固定测试种子和确定性动作，输出每个种子的回合结果以及成功率、碰撞率、超时率、平均回报、平均步数、跟随误差和终点距离。复现比较时，两组模型使用相同的环境配置和测试种子。
 
+评估随机布局时使用单独的固定测试种子，默认 `1000–1099`。可用 `--map car-like` 或 `--map forest` 额外测试其他布局分布。如果从保存了 `map: car-like` 的旧实验加载权重，显式传入 `--map car-like-random` 可切换到随机地图。
+
 手动模式中，绿色为领导车，蓝色为跟随车。点击 PyBullet 窗口后，用 `W/A/S/D` 移动，按 `1/2/3` 选中领导车，按 `0` 同时控制三台。空格暂停或继续，`R` 重置同一场景，`Q` 退出。碰撞或回合结束后按 `R` 重新开始。`--demo` 展示约 4 秒的剪切和非均匀缩放。
+
+手动操控、演示和模型回放都会在回合结束时自动保存俯视轨迹图。按 `R`、`Q` 或关闭窗口也会保存当前已走过的片段。PNG 默认保存在 `outputs/play/`，终端会打印完整路径。图上实线为领导车，虚线为跟随车，空心圆和叉号分别标出各车起始和末次位置，同时标出实际障碍物、围墙和真实终点。
 
 ## 地图、动作与观测
 
 | 场景 | 参数和障碍物 |
 | --- | --- |
-| 固定地图 | 默认 `--map car-like`，23 个箱体和圆柱，几何等比例缩放为 0.5 倍，场地 60 × 34 m |
+| 随机箱体和圆柱 | 默认 `--map car-like-random`，每回合重新布置 23 个障碍物，场地 60 × 34 m |
+| 固定地图 | `--map car-like`，23 个箱体和圆柱，几何等比例缩放为 0.5 倍，场地 60 × 34 m |
 | 随机森林 | `--map forest`，60 个圆柱，场地 54 × 20 m |
 | 无障碍 | `--stage 1`，可视化也支持 `--no-obstacles` |
+
+随机地图沿用固定地图的障碍物尺寸和起终点区域。障碍物分别放进随机抽取的网格单元，在各单元内随机偏移，给起点、终点和两侧通道留出空间。同一回合种子可复现起终点与障碍物布局。
 
 外圈围墙由仿真场景根据地图尺寸生成，可用 `--no-walls` 关闭。动作空间为 `(6,)`，每位领导者有前向和侧向速度分量。每步动作的前向轴指向从当前车队质心看去的虚拟目标。虚拟目标在真实终点沿起终点方向延长 4 m，由任务配置的 `virtual_goal_offset` 控制。
 
@@ -186,6 +196,7 @@ QP 修正三位领导者的平面速度，覆盖领导者之间的距离、静�
 | `src/robot_rl/tasks/formation_navigation/` | Gymnasium 接口、任务配置、奖励和观测 |
 | `src/robot_rl/sim/`、`maps/`、`robots/`、`controllers/` | PyBullet 世界、场景布局、Ranger 车体和跟随控制 |
 | `src/robot_rl/training/` | 训练流程、策略网络、评估与日志 |
+| `src/robot_rl/visualization/` | 回放轨迹记录和绘图 |
 | `src/robot_rl/assets/ranger/` | URDF 和网格 |
 | `tests/` | 奖励和环境回归测试 |
 | `outputs/` | 运行时生成的配置快照、日志、模型和评估报告 |

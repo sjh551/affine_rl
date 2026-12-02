@@ -20,6 +20,23 @@ _SETTINGS = "run_settings.json"
 _FINAL_MODEL = "ppo_affine.zip"
 
 
+def checkpoint_stage(model, checkpoint):
+    stage = getattr(model, "_formation_training_stage", None)
+    if stage is not None:
+        return stage
+    normalization = getattr(model, "_formation_reward_statistics", None)
+    if normalization is not None:
+        return normalization["settings"]["stage"]
+    run_dir = model_run_dir(checkpoint)
+    settings = run_dir / _SETTINGS
+    if settings.is_file():
+        return json.loads(settings.read_text(encoding="utf-8")).get("stage")
+    snapshot = run_dir / "experiment.yaml"
+    if snapshot.is_file():
+        return yaml.safe_load(snapshot.read_text(encoding="utf-8")).get("environment", {}).get("stage")
+    return None
+
+
 def select_run(output_root, prefix, settings, checkpoint, new_run):
     if checkpoint is not None and not new_run:
         candidate = model_run_dir(checkpoint)

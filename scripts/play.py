@@ -9,6 +9,7 @@ import pybullet as p
 
 from robot_rl.tasks.formation_navigation.env import FormationPyBulletEnv
 from robot_rl.training.config import add_environment_arguments, experiment_from_args
+from robot_rl.visualization.trajectory import TrajectoryRecorder
 
 
 _DEMO_STEPS = 40
@@ -40,7 +41,13 @@ def shear_action(nominal_leaders):
     return (np.array([0.45, 0.0]) + nominal_leaders @ velocity_gradient).astype(np.float32).ravel()
 
 
-def run_viewer(env, seed, demo, policy=None):
+def save_plot(recorder, reason):
+    path = recorder.save(reason)
+    if path is not None:
+        print(f"Trajectory saved to {path}")
+
+
+def run_viewer(env, seed, demo, recorder, policy=None):
     period = 1 / env.metadata["render_fps"]
     client = env.physics_client_id
     n_leaders = env.n_leaders
@@ -60,6 +67,7 @@ def run_viewer(env, seed, demo, policy=None):
     print("Space: pause/resume | R: reset with the same seed | Q: quit")
 
     obs, _ = env.reset(seed=seed)
+    recorder.start(env)
     selection = 0
     paused = finished = False
     steps = 0
@@ -71,7 +79,9 @@ def run_viewer(env, seed, demo, policy=None):
         if pressed(events, "q"):
             break
         if pressed(events, "r"):
+            save_plot(recorder, "Reset")
             obs, _ = env.reset(seed=seed)
+            recorder.start(env)
             paused = finished = False
             steps = 0
             demo_remaining = _DEMO_STEPS if demo else 0
@@ -96,6 +106,7 @@ def run_viewer(env, seed, demo, policy=None):
             else:
                 action = manual_action(events, n_leaders, selection)
             obs, reward, terminated, truncated, info = env.step(action)
+            recorder.record(env.world.robot_states()[0])
             steps += 1
             episode_return += reward
             finished = terminated or truncated
@@ -104,6 +115,7 @@ def run_viewer(env, seed, demo, policy=None):
                       f"tracking RMS {info['formation_error']:.3f} m | "
                       f"shape {info['shape_error']:.3f} m | return {episode_return:.2f}")
             if finished:
+                save_plot(recorder, info["reason"])
                 print(f"{info['reason']}. Press R to reset.")
             elif demo and steps == _DEMO_STEPS:
                 paused = True
@@ -136,9 +148,11 @@ def main():
 
         torch.set_num_threads(min(torch.get_num_threads(), 4))
         policy = load_policy(args.model, device=args.device)
+    seed = experiment.training.seed
+    recorder = TrajectoryRecorder(Path(experiment.training.output_dir) / "play", seed)
     env = FormationPyBulletEnv(render_mode="human", **experiment.environment.env_kwargs())
     try:
-        run_viewer(env, experiment.training.seed, args.demo, policy=policy)
+        run_viewer(env, seed, args.demo, recorder, policy=policy)
     except KeyboardInterrupt:
         pass
     except p.error:
@@ -146,6 +160,7 @@ def main():
             raise
     finally:
         env.close()
+        save_plot(recorder, "Stopped")
 
 
 if __name__ == "__main__":

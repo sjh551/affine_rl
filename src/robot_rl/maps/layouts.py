@@ -7,7 +7,7 @@ All positions and lengths are in metres.
 """
 
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from math import floor
 from random import Random
 
@@ -40,6 +40,30 @@ def car_like_obstacles() -> tuple[Box | Cylinder, ...]:
     pillars = tuple(Cylinder((x, y, 1.0), 1.5, 2.5) for x, y in cylinder_xy)
     cubes = tuple(Box((x, y, 1.0), (3.0, 3.0, 3.0)) for x, y in cube_xy)
     return (*pillars, *cubes, Box((0.0, -3.0, 1.0), (4.0, 6.0, 3.0)))
+
+
+def randomized_car_like_obstacles(seed: int) -> tuple[Box | Cylinder, ...]:
+    """Sample seeded positions for the car-like primitives, in pre-scale units."""
+    rng = Random(seed)
+    templates = car_like_obstacles()
+    columns, rows = 8, 5
+    # After scaling, the obstacle footprints satisfy |x| <= 19 m and |y| <= 13 m.
+    left, bottom = -38.0, -26.0
+    width, height = -2 * left / columns, -2 * bottom / rows
+    margin = 1.0  # Between each footprint and its cell boundary, before scaling.
+    cells = rng.sample(range(columns * rows), len(templates))
+    obstacles = []
+    for obstacle, cell in zip(templates, cells):
+        row, column = divmod(cell, columns)
+        if isinstance(obstacle, Box):
+            half_x, half_y = obstacle.size[0] / 2, obstacle.size[1] / 2
+        else:
+            half_x = half_y = obstacle.radius
+        x0, y0 = left + column * width, bottom + row * height
+        x = rng.uniform(x0 + half_x + margin, x0 + width - half_x - margin)
+        y = rng.uniform(y0 + half_y + margin, y0 + height - half_y - margin)
+        obstacles.append(replace(obstacle, center=(x, y, obstacle.center[2])))
+    return tuple(obstacles)
 
 
 def swarm_formation_forest(seed: int = 1) -> tuple[Cylinder, ...]:
@@ -84,8 +108,10 @@ class Course:
 
 DEFAULT_OBSTACLE_MAP = "car-like"
 OPEN_COURSE = Course((22.0, 10.0), (-14.0, -13.8), (15.5, 16.0))
+_CAR_LIKE_COURSE = Course((30.0, 17.0), (-24.1, -24.0), (23.5, 24.0),
+                         obstacles=lambda _: car_like_obstacles(), scale=0.5)
 OBSTACLE_COURSES = {
-    "car-like": Course((30.0, 17.0), (-24.1, -24.0), (23.5, 24.0),
-                       obstacles=lambda _: car_like_obstacles(), scale=0.5),
+    "car-like": _CAR_LIKE_COURSE,
+    "car-like-random": replace(_CAR_LIKE_COURSE, obstacles=randomized_car_like_obstacles),
     "forest": Course((27.0, 10.0), (-21.0, -20.8), (20.4, 20.6), obstacles=swarm_formation_forest),
 }

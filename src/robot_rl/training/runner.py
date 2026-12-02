@@ -14,8 +14,16 @@ import torch
 
 from robot_rl.tasks.formation_navigation.env import FormationPyBulletEnv
 
-from .policy import load_policy, policy_kwargs
-from .run_logs import check_checkpoint, make_logger, record_experiment, record_settings, save_model, select_run
+from .policy import copy_actor, load_policy, policy_kwargs
+from .run_logs import (
+    check_checkpoint,
+    checkpoint_stage,
+    make_logger,
+    record_experiment,
+    record_settings,
+    save_model,
+    select_run,
+)
 from .safety_ppo import SafetyPPO
 
 
@@ -89,6 +97,21 @@ def _restore_reward_normalization(model, settings):
     model._formation_reward_statistics = {"settings": settings, "return_stats": normalization.ret_rms}
 
 
+def _initialize_training_model(algorithm, env, options, resume_from, stage):
+    if resume_from is None:
+        return algorithm("MultiInputPolicy", env, policy_kwargs=policy_kwargs(), **options), True
+
+    source = load_policy(resume_from, algorithm=algorithm, env=env, **options)
+    previous_stage = checkpoint_stage(source, resume_from)
+    if previous_stage is None or previous_stage == stage:
+        return source, False
+
+    model = algorithm(source.policy_class, env, policy_kwargs=source.policy_kwargs, **options)
+    copy_actor(source.policy, model.policy)
+    print(f"Transferred actor from stage {previous_stage} to stage {stage}; starting new value and reward statistics.")
+    return model, True
+
+
 def run_training(experiment, *, resume_from=None, new_run=False, smoke=False):
     experiment.validate()
     resume_from = Path(resume_from) if resume_from is not None else None
@@ -120,20 +143,24 @@ def run_training(experiment, *, resume_from=None, new_run=False, smoke=False):
                 print(f"Neighbor velocity: {environment.neighbor_velocity}")
         else:
             print("Followers disabled (three leaders only).")
-        if resume_from:
-            model = load_policy(resume_from, algorithm=algorithm, env=env, **options)
-        else:
-            model = algorithm("MultiInputPolicy", env, policy_kwargs=policy_kwargs(), **options)
+        model, reset_num_timesteps = _initialize_training_model(
+            algorithm, env, options, resume_from, environment.stage,
+        )
+        model._formation_training_stage = environment.stage
         _restore_reward_normalization(model, settings)
 
         callbacks = [FormationMetrics()]
         run_dir = None
         if not smoke:
-            run_dir, continuing = _start_run(resources, experiment, settings, resume_from, new_run)
+            run_dir, continuing = _start_run(resources, experiment, settings, resume_from, new_run or reset_num_timesteps)
             frequency = max(experiment.training.checkpoint_steps // num_envs, 1)
             callbacks.append(CheckpointCallback(frequency, str(run_dir / "checkpoints")))
             if continuing:
                 check_checkpoint(run_dir, model.num_timesteps)
+            else:
+                # SB3 saves the moving averages with the model. A new log needs its own samples.
+                model.ep_info_buffer = None
+                model.ep_success_buffer = None
             record_settings(run_dir, settings)
             record_experiment(run_dir, experiment, resume_from, model.num_timesteps)
             logger = make_logger(run_dir, resume_step=model.num_timesteps if continuing else None)
@@ -142,7 +169,7 @@ def run_training(experiment, *, resume_from=None, new_run=False, smoke=False):
             action = "Continuing log" if continuing else "Logging"
             print(f"{action} at step {model.num_timesteps}: {logger.get_dir()}")
 
-        model.learn(total_timesteps=timesteps, callback=callbacks, reset_num_timesteps=resume_from is None)
+        model.learn(total_timesteps=timesteps, callback=callbacks, reset_num_timesteps=reset_num_timesteps)
         if run_dir is not None:
             model.logger.dump(step=model.num_timesteps)
             destination = save_model(model, run_dir)

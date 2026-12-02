@@ -30,6 +30,7 @@ class BulletWorld:
         self.wall_ids = self._add_walls(course.half_extents) if walls else set()
         self._wall_extents = np.asarray(course.half_extents) if walls else None
         obstacles = course.obstacles(obstacle_seed) if course.obstacles is not None else ()
+        self.obstacles = obstacles  # Scene primitives in the course's pre-scale coordinates.
         self.obstacle_ids = self._add_obstacles(obstacles, course.scale)
         boxes = [obstacle for obstacle in obstacles if isinstance(obstacle, Box)]
         circles = [obstacle for obstacle in obstacles if not isinstance(obstacle, Box)]
