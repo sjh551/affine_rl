@@ -173,6 +173,9 @@ python scripts/play.py --no-obstacles --demo
 python scripts/train.py --stage 2 --no-followers --cbf-qp --smoke
 python scripts/evaluate.py "outputs/<运行目录>/ppo_affine.zip" --stage 2 --no-followers --cbf-qp
 python scripts/evaluate.py "outputs/<运行目录>/ppo_affine.zip" --stage 2 --no-followers --no-cbf-qp
+python scripts/train.py --stage 2 --no-followers --no-cbf-qp --map car-like --resume-from "outputs/stage1_open_leade
+rs_only_lexb9pza/ppo_affine.zip" --timesteps 5000000
+python scripts/play.py --model outputs/stage2_car-like_leaders_only_1u_11s82/ppo_affine.zip --stage 2 --no-followers --no-cbf-qp --map car-like
 ```
 
 QP 修正三位领导者的平面速度，覆盖领导者之间的距离、静态障碍物和围墙。车体用圆盘近似，速度上限用内接多边形约束，CBF 行共用一个非负松弛变量。跟随者沿用原有控制律。当前 QP 基于单积分器近似，评估仍按 PyBullet 的实际碰撞和任务完成情况统计。QP 求解失败时给领导者下发零平移速度，并计入失败指标。
