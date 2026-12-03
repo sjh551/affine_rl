@@ -53,6 +53,14 @@ class RewardTests(unittest.TestCase):
         self.assertAlmostEqual(compute_reward(replace(self.step, success=True)) - reward, 150.0)
         self.assertAlmostEqual(compute_reward(replace(self.step, collided=True)) - reward, -50.0)
 
+    def test_goal_speed_penalty_ramps_up_and_ignores_settled_speed(self):
+        moving = replace(self.step, max_robot_speed=0.85)
+        self.assertEqual(reward_terms(replace(moving, goal_vector=np.array([4.0, 0.0]))).goal_speed, 0.0)
+        self.assertAlmostEqual(reward_terms(replace(moving, goal_vector=np.array([3.0, 0.0]))).goal_speed, -0.16)
+        near = replace(moving, goal_vector=np.array([1.0, 0.0]))
+        self.assertAlmostEqual(reward_terms(near).goal_speed, -0.32)
+        self.assertEqual(reward_terms(replace(near, max_robot_speed=0.05)).goal_speed, 0.0)
+
     def test_cbf_rewards_are_bounded_and_can_be_disabled(self):
         near = replace(self.step, cbf_nominal_violation=0.5, cbf_min_h=0.125)
         self.assertAlmostEqual(reward_terms(near).cbf_action_violation, -0.0625)

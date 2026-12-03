@@ -11,6 +11,7 @@ class SafetyContext:
     rows: np.ndarray
     bounds: np.ndarray
     goal_direction: np.ndarray
+    goal_distance: float = np.inf
 
 
 @dataclass(frozen=True, slots=True)
@@ -75,8 +76,10 @@ class LeaderSafetyQP:
             rows.append(row.ravel())
             bounds.append(bound)
 
-        goal_direction = (goal_vector @ frame.T) / max(np.linalg.norm(goal_vector), 1e-8)
-        return SafetyContext(np.asarray(rows).reshape(-1, 2 * self.count), np.asarray(bounds), goal_direction)
+        goal_distance = float(np.linalg.norm(goal_vector))
+        goal_direction = (goal_vector @ frame.T) / max(goal_distance, 1e-8)
+        return SafetyContext(np.asarray(rows).reshape(-1, 2 * self.count), np.asarray(bounds),
+                             goal_direction, goal_distance)
 
     def project(self, nominal, context, *, differentiate=False):
         """Minimize velocity correction with hard speed limits and one soft CBF slack."""

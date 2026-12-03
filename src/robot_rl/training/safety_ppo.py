@@ -42,8 +42,10 @@ class SafetyPPO(PPO):
         nominal = (nominal * (limit / speeds.clamp_min(limit))).flatten(start_dim=1)
         safe = self._cbf.differentiable_projection(nominal, contexts)
         directions = nominal.new_tensor(np.stack([context.goal_direction for context in contexts]))
+        goal_weights = nominal.new_tensor([1.0 - DEFAULT_TASK.goal_slowdown_weight(context.goal_distance)
+                                           for context in contexts])
         centroid_velocities = safe.reshape(len(contexts), -1, 2).mean(dim=1)
-        loss = -self.cbf_aux_coef * (centroid_velocities * directions).sum(dim=1).mean()
+        loss = -self.cbf_aux_coef * ((centroid_velocities * directions).sum(dim=1) * goal_weights).mean()
         optimizer = self.policy.optimizer
         optimizer.zero_grad()
         loss.backward()

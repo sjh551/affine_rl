@@ -11,6 +11,7 @@ from robot_rl.maps.layouts import DEFAULT_OBSTACLE_MAP, OBSTACLE_COURSES
 class RewardWeights:
     progress: float = 10.0
     step_cost: float = 0.1
+    goal_speed: float = 0.5
     velocity_alignment: float = 0.1
     alignment_goal_distance: float = 2.0
     alignment_min_speed: float = 0.1
@@ -33,6 +34,9 @@ class RewardWeights:
 class TaskConfig:
     max_steps: int = 1500
     goal_tolerance: float = 2.0
+    goal_slowdown_radius: float = 4.0
+    goal_stop_speed: float = 0.05
+    goal_hold_steps: int = 5
     success_shape_error: float = 1.0
     success_tracking_error: float = 0.5
     minimum_team_distance: float = 0.7
@@ -43,6 +47,10 @@ class TaskConfig:
     physics_substeps: int = 24  # one action's substeps
     distributed_substeps: int = 4
     reward: RewardWeights = RewardWeights()
+
+    def goal_slowdown_weight(self, distance):
+        width = self.goal_slowdown_radius - self.goal_tolerance
+        return min(max((self.goal_slowdown_radius - distance) / width, 0.0), 1.0)
 
 
 DEFAULT_TASK = TaskConfig()
@@ -111,6 +119,10 @@ class EnvironmentConfig:
                         virtual_goal_offset=DEFAULT_TASK.virtual_goal_offset,
                         observation_frame="virtual_goal",
                         nominal_leader_reference="episode_start",
+                        goal_tolerance=DEFAULT_TASK.goal_tolerance,
+                        goal_slowdown_radius=DEFAULT_TASK.goal_slowdown_radius,
+                        goal_stop_speed=DEFAULT_TASK.goal_stop_speed,
+                        goal_hold_steps=DEFAULT_TASK.goal_hold_steps,
                         reward_weights=asdict(DEFAULT_TASK.reward))
         if self.max_steps != DEFAULT_TASK.max_steps:
             settings["max_steps"] = self.max_steps

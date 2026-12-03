@@ -4,7 +4,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from .config import CBFRewardWeights, DEFAULT_TASK, RewardWeights
+from .config import CBFRewardWeights, DEFAULT_TASK, RewardWeights, TaskConfig
 
 
 @dataclass(frozen=True, slots=True)
@@ -20,12 +20,14 @@ class RewardInputs:
     collided: bool
     cbf_nominal_violation: float = 0.0
     cbf_min_h: float = np.inf
+    max_robot_speed: float = 0.0
 
 
 @dataclass(frozen=True, slots=True)
 class RewardTerms:
     progress: float
     step_cost: float
+    goal_speed: float
     velocity_alignment: float
     tracking_error: float
     shape_error: float
@@ -38,13 +40,14 @@ class RewardTerms:
 
     @property
     def total(self):
-        return (self.progress + self.step_cost + self.velocity_alignment + self.tracking_error + self.shape_error
+        return (self.progress + self.step_cost + self.goal_speed + self.velocity_alignment
+                + self.tracking_error + self.shape_error
                 + self.predicted_clearance + self.obstacle_proximity + self.success + self.collision
                 + self.cbf_action_violation + self.cbf_clearance)
 
 
 def reward_terms(step: RewardInputs, weights: RewardWeights = DEFAULT_TASK.reward,
-                 cbf: CBFRewardWeights = CBFRewardWeights()) -> RewardTerms:
+                 cbf: CBFRewardWeights = CBFRewardWeights(), *, task: TaskConfig = DEFAULT_TASK) -> RewardTerms:
     """Return the signed, weighted contribution of each reward term."""
     distance = float(np.linalg.norm(step.goal_vector))
     alignment = 0.0
@@ -63,9 +66,12 @@ def reward_terms(step: RewardInputs, weights: RewardWeights = DEFAULT_TASK.rewar
     shape_excess = max(step.shape_error - weights.shape_tolerance, 0.0)
     violation = min(max(step.cbf_nominal_violation, 0.0), 1.0)
     clearance_shortfall = min(max((cbf.warning_margin - step.cbf_min_h) / cbf.warning_margin, 0.0), 2.0)
+    slowdown_weight = task.goal_slowdown_weight(distance)
+    speed_excess = max(step.max_robot_speed - task.goal_stop_speed, 0.0)
     return RewardTerms(
         progress=weights.progress * (step.previous_goal_distance - distance),
         step_cost=-weights.step_cost,
+        goal_speed=-weights.goal_speed * slowdown_weight * speed_excess ** 2,
         velocity_alignment=-weights.velocity_alignment * alignment,
         tracking_error=-weights.tracking_error * float(np.sum(tracking_excess)),
         shape_error=-weights.shape_error * shape_excess if distance < weights.shape_penalty_radius else 0.0,
@@ -79,5 +85,5 @@ def reward_terms(step: RewardInputs, weights: RewardWeights = DEFAULT_TASK.rewar
 
 
 def compute_reward(step: RewardInputs, weights: RewardWeights = DEFAULT_TASK.reward,
-                   cbf: CBFRewardWeights = CBFRewardWeights()) -> float:
-    return reward_terms(step, weights, cbf).total
+                   cbf: CBFRewardWeights = CBFRewardWeights(), *, task: TaskConfig = DEFAULT_TASK) -> float:
+    return reward_terms(step, weights, cbf, task=task).total

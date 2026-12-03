@@ -38,6 +38,7 @@ def _run_episode(env, model, seed):
                 "reason": info["reason"],
                 "mean_tracking_error_m": tracking_sum / steps,
                 "final_goal_distance_m": info["goal_distance"],
+                "final_max_speed_mps": info["max_robot_speed"],
             }
             if "cbf_context" in info:
                 episode.update(cbf_intervention_rate=qp_corrections / steps, cbf_mean_correction=qp_correction_sum / steps,

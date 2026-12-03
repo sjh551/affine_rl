@@ -137,16 +137,43 @@ class EnvironmentTests(unittest.TestCase):
                 np.testing.assert_array_equal(env._frame, fixed_frame)
                 np.testing.assert_array_equal(env._action_frame(env._virtual_goal), fixed_frame)
 
-    def test_success_terminates(self):
-        env = self.make_env(enable_obstacles=False, max_steps=1)
+    def test_success_requires_every_robot_to_hold_still(self):
+        env = self.make_env(enable_obstacles=False)
         env.reset(seed=2)
-        goal = env.world.robot_states()[0].mean(axis=0) + [1.0, 0.0]
-        with patch.object(env, "_goal", goal):
+        positions, velocities, yaws, yaw_rates = env.world.robot_states()
+        goal = positions.mean(axis=0) + [1.0, 0.0]
+        action = np.zeros(6)
+        with (patch.object(env, "_goal", goal), patch.object(env, "_advance_control", return_value=None),
+              patch.object(env.world, "robot_states", return_value=(positions, velocities, yaws, yaw_rates))):
+            velocities.fill(0.0)
+            velocities[0, 0], velocities[-1, 0] = 0.4, -0.4
+            _, _, terminated, _, info = env.step(action)
+            self.assertFalse(terminated)
+            self.assertAlmostEqual(info["max_robot_speed"], 0.4)
+            self.assertLess(info["reward_terms"]["goal_speed"], 0.0)
+
+            velocities.fill(0.0)
+            for count in (1, 2):
+                _, _, terminated, _, info = env.step(action)
+                self.assertFalse(terminated)
+                self.assertEqual(info["goal_hold_steps"], count)
+
+            velocities[-1, 0] = 0.2  # A moving follower breaks the whole team's dwell.
+            _, _, terminated, _, info = env.step(action)
+            self.assertFalse(terminated)
+            self.assertEqual(info["goal_hold_steps"], 0)
+
+            velocities.fill(0.0)
+            for _ in range(env.task.goal_hold_steps - 1):
+                _, _, terminated, _, info = env.step(action)
+                self.assertFalse(terminated)
+                self.assertEqual(info["reward_terms"]["success"], 0.0)
             _, _, terminated, truncated, info = env.step(np.zeros(6))
         self.assertTrue(terminated)
         self.assertFalse(truncated)
         self.assertTrue(info["is_success"])
         self.assertEqual(info["reason"], "Success")
+        self.assertEqual(info["reward_terms"]["success"], env.task.reward.success_bonus)
 
     def test_obstacle_contact_terminates(self):
         env = self.make_env()
@@ -191,6 +218,6 @@ class EnvironmentTests(unittest.TestCase):
         expected = env.formation.follower_map @ (positions[:3] + 0.5 * velocities[:3])
         with patch.object(env.world, "point_clearances", return_value=np.zeros(4)) as clearance:
             terms = env._reward_terms((positions, velocities, yaws, yaw_rates), env._measure_formation(positions),
-                                      success=False, collided=True)
+                                      success=False, collided=True, max_robot_speed=np.linalg.norm(velocities, axis=1).max())
         np.testing.assert_allclose(clearance.call_args.args[0], expected)
         self.assertAlmostEqual(terms.predicted_clearance, -28.0)

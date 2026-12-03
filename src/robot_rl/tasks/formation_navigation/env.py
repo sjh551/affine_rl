@@ -102,6 +102,7 @@ class FormationPyBulletEnv(gym.Env):
         self.world.reset_scene(self.course, self._goal, walls=self.enable_walls, obstacle_seed=obstacle_seed)
         self.world.spawn_robots(initial, self._heading, self.n_leaders)
         self._steps = 0
+        self._goal_hold_steps = 0
         self._previous_action = np.zeros(self.action_space.shape, dtype=np.float32)
         if self._follower_control is not None:
             self._follower_control.reset()
@@ -129,13 +130,17 @@ class FormationPyBulletEnv(gym.Env):
         positions = states[0]
         formation = self._measure_formation(positions)
         collision = contact or self._geometry_violation(positions)
-        success = (
+        max_robot_speed = float(np.linalg.norm(states[1], axis=1).max())
+        holding_goal = (
             collision is None
             and formation.goal_distance < self.task.goal_tolerance
             and formation.shape_error <= self.task.success_shape_error
             and formation.tracking_error <= self.task.success_tracking_error
+            and max_robot_speed <= self.task.goal_stop_speed
         )
-        terms = self._reward_terms(states, formation, success, bool(collision))
+        self._goal_hold_steps = self._goal_hold_steps + 1 if holding_goal else 0
+        success = self._goal_hold_steps >= self.task.goal_hold_steps
+        terms = self._reward_terms(states, formation, success, bool(collision), max_robot_speed=max_robot_speed)
         self._goal_distance = formation.goal_distance
         terminated = bool(success or collision)
         truncated = not terminated and self._steps >= self.max_steps
@@ -143,6 +148,8 @@ class FormationPyBulletEnv(gym.Env):
         info = {
             "is_success": bool(success),
             "goal_distance": formation.goal_distance,
+            "max_robot_speed": max_robot_speed,
+            "goal_hold_steps": self._goal_hold_steps,
             "formation_error": formation.tracking_error,
             "shape_error": formation.shape_error,
             "reward_terms": asdict(terms),
@@ -207,7 +214,7 @@ class FormationPyBulletEnv(gym.Env):
             triangle_error=float(np.sqrt(np.mean(np.sum(np.square(errors[i] - errors[j]), axis=1)))),   # rel pos between leaders <=sqrt(3)*shape_error
         )
 
-    def _reward_terms(self, states, formation, success, collided):
+    def _reward_terms(self, states, formation, success, collided, *, max_robot_speed):
         positions, velocities, _, _ = states
         leaders = velocities[:self.n_leaders]
         weights = self.task.reward
@@ -239,7 +246,8 @@ class FormationPyBulletEnv(gym.Env):
             collided=collided,
             cbf_nominal_violation=cbf_nominal_violation,
             cbf_min_h=cbf_min_h,
-        ), weights, self._cbf_reward)
+            max_robot_speed=max_robot_speed,
+        ), weights, self._cbf_reward, task=self.task)
 
     def _geometry_violation(self, positions):
         i, j = self._pair_indices
