@@ -11,7 +11,7 @@ from robot_rl.controllers.safety_qp import LeaderSafetyQP
 from robot_rl.maps.layouts import DEFAULT_OBSTACLE_MAP, OBSTACLE_COURSES, OPEN_COURSE
 from robot_rl.sim.world import BulletWorld
 
-from .config import DEFAULT_TASK, EnvironmentConfig
+from .config import CBFRewardWeights, DEFAULT_TASK, EnvironmentConfig
 from .observations import ObservationEncoder
 from .rewards import RewardInputs, reward_terms
 
@@ -31,7 +31,8 @@ class FormationPyBulletEnv(gym.Env):
 
     def __init__(self, render_mode=None, enable_obstacles=True, max_steps=DEFAULT_TASK.max_steps, enable_walls=True,
                  *, follower_control_mode="centralized", neighbor_velocity_source="measured",
-                 obstacle_map=DEFAULT_OBSTACLE_MAP, enable_followers=True, cbf_qp=False):
+                 obstacle_map=DEFAULT_OBSTACLE_MAP, enable_followers=True, cbf_qp=False,
+                 cbf_reward=CBFRewardWeights()):
         super().__init__()
         if isinstance(render_mode, bool):
             render_mode = "human" if render_mode else None
@@ -42,7 +43,7 @@ class FormationPyBulletEnv(gym.Env):
         settings = EnvironmentConfig(
             stage=2 if enable_obstacles else 1, map=obstacle_map, walls=bool(enable_walls),
             follower_control=follower_control_mode, neighbor_velocity=neighbor_velocity_source, max_steps=int(max_steps),
-            followers=enable_followers, cbf_qp=cbf_qp,
+            followers=enable_followers, cbf_qp=cbf_qp, cbf_reward=cbf_reward,
         )
         settings.validate()
         self.task = DEFAULT_TASK
@@ -76,6 +77,7 @@ class FormationPyBulletEnv(gym.Env):
         self._cbf = (LeaderSafetyQP(self.n_leaders, self.task.leader_speed, self.task.minimum_team_distance)
                      if cbf_qp else None)
         self._cbf_info = {}
+        self._cbf_reward = settings.cbf_reward
         self.world = BulletWorld(render_mode, self.task.physics_time_step)
         self.observations = ObservationEncoder(
             self.formation, self.world, self.course.half_extents, self.task.leader_speed,
@@ -163,6 +165,7 @@ class FormationPyBulletEnv(gym.Env):
             leader_velocities = result.action.reshape(self.n_leaders, 2) @ frame
             self._cbf_info = {
                 "cbf_context": context,
+                "cbf_nominal_violation": float(np.max(context.rows @ nominal - context.bounds, initial=0.0)),
                 "cbf_correction": float(np.linalg.norm(result.action - nominal)),
                 "cbf_slack": result.slack,
                 "cbf_solver_failed": result.failed,
@@ -210,7 +213,14 @@ class FormationPyBulletEnv(gym.Env):
         weights = self.task.reward
         empty = np.empty(0)
         predicted_clearances = surface_distances = empty
+        cbf_min_h = np.inf
+        cbf_nominal_violation = 0.0
         if self.enable_obstacles:
+            if self._cbf is not None:
+                cbf_nominal_violation = self._cbf_info["cbf_nominal_violation"]
+                if self._cbf_reward.clearance:
+                    distances, _ = self.world.obstacle_barriers(positions[:self.n_leaders])
+                    cbf_min_h = float(np.min(self._cbf.obstacle_margins(distances), initial=np.inf))
             if self.enable_followers:
                 predicted_leaders = positions[:self.n_leaders] + weights.prediction_horizon * leaders
                 predicted_followers = self.formation.follower_map @ predicted_leaders
@@ -227,7 +237,9 @@ class FormationPyBulletEnv(gym.Env):
             obstacle_surface_distances=surface_distances,
             success=success,
             collided=collided,
-        ), weights)
+            cbf_nominal_violation=cbf_nominal_violation,
+            cbf_min_h=cbf_min_h,
+        ), weights, self._cbf_reward)
 
     def _geometry_violation(self, positions):
         i, j = self._pair_indices

@@ -49,11 +49,14 @@ class LeaderSafetyQP:
         self._inverse_sqrt_hessian = np.r_[np.ones(2 * count), 1 / np.sqrt(self.slack_weight)]
         self._hessian = eye(2 * count + 1, format="csc")
 
+    def obstacle_margins(self, distances):
+        """Signed CBF margins for static obstacles and walls, in metres."""
+        return distances - (self.robot_radius + self.margin)
+
     def context(self, positions, frame, goal_vector, distances, normals):
         """Express the current barrier inequalities in the policy's velocity frame."""
         rows, bounds = [], []
-        clearance = self.robot_radius + self.margin
-        obstacle_bounds = self.gain * (distances - clearance)
+        obstacle_bounds = self.gain * self.obstacle_margins(distances)
         for leader, obstacle in zip(*np.nonzero(obstacle_bounds < self.speed_limit)):
             row = np.zeros((self.count, 2))
             row[leader] = -(normals[leader, obstacle] @ frame.T)

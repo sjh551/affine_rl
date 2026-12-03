@@ -1,6 +1,7 @@
 """Task defaults and selectable environment settings."""
 
 from dataclasses import asdict, dataclass
+from math import isfinite
 
 from robot_rl.controllers.formation import FOLLOWER_CONTROL_MODES, NEIGHBOR_VELOCITY_SOURCES
 from robot_rl.maps.layouts import DEFAULT_OBSTACLE_MAP, OBSTACLE_COURSES
@@ -48,6 +49,20 @@ DEFAULT_TASK = TaskConfig()
 
 
 @dataclass(frozen=True, slots=True)
+class CBFRewardWeights:
+    action_violation: float = 0.25
+    clearance: float = 0.10
+    warning_margin: float = 0.25
+
+    def validate(self):
+        for name, value in asdict(self).items():
+            if type(value) not in (int, float) or not isfinite(value) or value < 0:
+                raise ValueError(f"environment.cbf_reward.{name} must be a finite nonnegative number.")
+        if self.warning_margin == 0:
+            raise ValueError("environment.cbf_reward.warning_margin must be positive.")
+
+
+@dataclass(frozen=True, slots=True)
 class EnvironmentConfig:
     stage: int = 2
     map: str = DEFAULT_OBSTACLE_MAP
@@ -57,6 +72,7 @@ class EnvironmentConfig:
     max_steps: int = DEFAULT_TASK.max_steps
     followers: bool = True
     cbf_qp: bool = False
+    cbf_reward: CBFRewardWeights = CBFRewardWeights()
 
     def validate(self):
         if type(self.stage) is not int or self.stage not in (1, 2):
@@ -69,6 +85,7 @@ class EnvironmentConfig:
             raise ValueError("environment.followers must be true or false.")
         if type(self.cbf_qp) is not bool:
             raise ValueError("environment.cbf_qp must be true or false.")
+        self.cbf_reward.validate()
         if self.follower_control not in FOLLOWER_CONTROL_MODES:
             raise ValueError(f"Unknown follower control mode {self.follower_control!r}.")
         if self.neighbor_velocity not in NEIGHBOR_VELOCITY_SOURCES:
@@ -85,7 +102,8 @@ class EnvironmentConfig:
     def env_kwargs(self):
         return dict(enable_obstacles=self.stage == 2, obstacle_map=self.map, enable_walls=self.walls,
                     follower_control_mode=self.follower_control, neighbor_velocity_source=self.neighbor_velocity,
-                    max_steps=self.max_steps, enable_followers=self.followers, cbf_qp=self.cbf_qp)
+                    max_steps=self.max_steps, enable_followers=self.followers, cbf_qp=self.cbf_qp,
+                    cbf_reward=self.cbf_reward)
 
     def run_settings(self):
         settings = dict(stage=self.stage, map=self.map_name, walls=self.walls,
@@ -100,4 +118,6 @@ class EnvironmentConfig:
             settings["followers"] = False
         if self.cbf_qp:
             settings["cbf_qp"] = True
+            if self.stage == 2 and (self.cbf_reward.action_violation or self.cbf_reward.clearance):
+                settings["cbf_reward"] = asdict(self.cbf_reward)
         return settings

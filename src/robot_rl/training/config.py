@@ -9,7 +9,7 @@ import yaml
 
 from robot_rl.controllers.formation import FOLLOWER_CONTROL_MODES, NEIGHBOR_VELOCITY_SOURCES
 from robot_rl.maps.layouts import OBSTACLE_COURSES
-from robot_rl.tasks.formation_navigation.config import EnvironmentConfig
+from robot_rl.tasks.formation_navigation.config import CBFRewardWeights, EnvironmentConfig
 
 
 @dataclass(frozen=True, slots=True)
@@ -111,6 +111,10 @@ def load_experiment(path):
                 raise ValueError("evaluation.seeds must be a YAML list.")
             values = {**values, "seeds": tuple(values["seeds"])}
         try:
+            if name == "environment" and "cbf_reward" in values:
+                if not isinstance(values["cbf_reward"], dict):
+                    raise ValueError("environment.cbf_reward must be a YAML mapping.")
+                values = {**values, "cbf_reward": CBFRewardWeights(**values["cbf_reward"])}
             options[name] = config_class(**values)
         except TypeError as exc:
             raise ValueError(f"Invalid {name} settings: {exc}") from exc

@@ -64,8 +64,30 @@ class SafetyQPTests(unittest.TestCase):
                 self.assertEqual(obs["kinematics"].shape, (33,))
                 speeds = command.call_args.args[1] @ frame.T
                 self.assertEqual("cbf_context" in info, enabled)
+                self.assertEqual(info["reward_terms"]["cbf_action_violation"], 0.0)
+                self.assertEqual(info["reward_terms"]["cbf_clearance"], 0.0)
                 if enabled:
                     self.assertLess(speeds[0, 0] - speeds[1, 0], 0.1)
                     self.assertGreater(info["cbf_correction"], 0.5)
                 else:
                     self.assertAlmostEqual(speeds[0, 0] - speeds[1, 0], 1.2, places=6)
+
+    def test_stage_two_rewards_penalize_nominal_violation_and_post_step_margin(self):
+        env = FormationPyBulletEnv(enable_followers=False, cbf_qp=True)
+        self.addCleanup(env.close)
+        env.reset(seed=0)
+        states = env.world.robot_states()
+        forward = env._action_frame(states[0].mean(axis=0))[0]
+        normals = np.tile(-forward, (3, 1, 1))
+        before = np.array([[0.58], [2.0], [2.0]])
+        after = np.array([[0.50], [2.0], [2.0]])
+        with (patch.object(env.world, "robot_states", return_value=states),
+              patch.object(env.world, "obstacle_barriers", side_effect=[(before, normals), (after, normals)]),
+              patch.object(env.world, "command_robots") as command,
+              patch.object(env.world, "advance", return_value=None)):
+            _, _, terminated, _, info = env.step([1.0, 0.0, 0.0, 0.0, 0.0, 0.0])
+        self.assertFalse(terminated)
+        self.assertEqual(info["reward_terms"]["collision"], 0.0)
+        self.assertLess(command.call_args.args[1][0] @ forward, 0.12)
+        self.assertAlmostEqual(info["reward_terms"]["cbf_action_violation"], -0.25 * 0.9 ** 2)
+        self.assertAlmostEqual(info["reward_terms"]["cbf_clearance"], -0.1 * (0.28 / 0.25) ** 2)

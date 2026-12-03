@@ -3,6 +3,7 @@ from dataclasses import replace
 
 import numpy as np
 
+from robot_rl.tasks.formation_navigation.config import CBFRewardWeights
 from robot_rl.tasks.formation_navigation.rewards import RewardInputs, compute_reward, reward_terms
 
 
@@ -51,3 +52,14 @@ class RewardTests(unittest.TestCase):
         reward = compute_reward(self.step)
         self.assertAlmostEqual(compute_reward(replace(self.step, success=True)) - reward, 150.0)
         self.assertAlmostEqual(compute_reward(replace(self.step, collided=True)) - reward, -50.0)
+
+    def test_cbf_rewards_are_bounded_and_can_be_disabled(self):
+        near = replace(self.step, cbf_nominal_violation=0.5, cbf_min_h=0.125)
+        self.assertAlmostEqual(reward_terms(near).cbf_action_violation, -0.0625)
+        self.assertAlmostEqual(reward_terms(near).cbf_clearance, -0.025)
+        self.assertAlmostEqual(reward_terms(replace(near, cbf_min_h=0.0)).cbf_clearance, -0.10)
+        inside = replace(near, cbf_nominal_violation=3.0, cbf_min_h=-1.0)
+        self.assertAlmostEqual(reward_terms(inside).cbf_action_violation, -0.25)
+        self.assertAlmostEqual(reward_terms(inside).cbf_clearance, -0.40)
+        weights = CBFRewardWeights(action_violation=0.0, clearance=0.0)
+        self.assertEqual(compute_reward(inside, cbf=weights), compute_reward(self.step))

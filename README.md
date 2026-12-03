@@ -180,7 +180,9 @@ python scripts/play.py --model outputs/stage2_car-like_leaders_only_1u_11s82/ppo
 
 QP 修正三位领导者的平面速度，覆盖领导者之间的距离、静态障碍物和围墙。车体用圆盘近似，速度上限用内接多边形约束，CBF 行共用一个非负松弛变量。跟随者沿用原有控制律。当前 QP 基于单积分器近似，评估仍按 PyBullet 的实际碰撞和任务完成情况统计。QP 求解失败时给领导者下发零平移速度，并计入失败指标。
 
-开启 CBF-QP 且 `ppo.cbf_aux_coef > 0` 时，PPO 每批采样后会额外计算一次朝目标的速度损失。损失使用 QP 修正后的领导者速度，并通过 QP 活跃约束的隐式导数更新 actor。设 `ppo.cbf_aux_coef: 0` 可做仅在执行端过滤的对照。TensorBoard 的 `cbf/` 记录动作修正、松弛、求解失败和辅助梯度，评估报告也给出干预率、松弛率及求解失败次数。
+开启 CBF-QP 且 `ppo.cbf_aux_coef > 0` 时，PPO 每批采样后会额外计算一次朝目标的速度损失。损失使用 QP 修正后的领导者速度，并通过 QP 活跃约束的隐式导数更新 actor。设 `ppo.cbf_aux_coef: 0` 可关闭这次额外更新。TensorBoard 的 `cbf/` 记录动作修正、松弛、求解失败和辅助梯度，评估报告也给出干预率、松弛率及求解失败次数。
+
+阶段 2 开启 QP 时，`reward/cbf_action_violation` 按未投影动作的最大 CBF 违反量扣分。它使用障碍、围墙和车间的 CBF 约束，扣分按平方增长，每步最高 0.25。`reward/cbf_clearance` 使用仿真推进后的领导车到障碍或墙的最小 CBF 裕度 `h = d − 0.53 m`，在 `h < 0.25 m` 时开始连续扣分，`h = 0` 时扣 0.10，每步最高 0.40。两个权重及预警裕度在 `environment.cbf_reward` 下可调。仅执行过滤的对照可将这两个权重及 `ppo.cbf_aux_coef` 都设为零。阶段 2 改变这组奖励后会另开日志，并重新统计回报归一化。
 
 ### 跟随控制和奖励
 

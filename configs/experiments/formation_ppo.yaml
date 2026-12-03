@@ -4,6 +4,10 @@ environment:
   walls: true
   followers: true
   cbf_qp: false
+  cbf_reward:
+    action_violation: 0.25
+    clearance: 0.10
+    warning_margin: 0.25
   follower_control: centralized
   neighbor_velocity: measured
   max_steps: 1500
