@@ -16,13 +16,18 @@ training:
   seed: 0
   device: cuda
   num_envs: 16
-  checkpoint_steps: 65536
-  output_dir: outputs/parking_curriculum
+  open_timesteps: 3000000
+  checkpoint_steps: 250000
+  output_dir: outputs/parking_3m
+  parking_practice_probability: 0.25
 
 ppo:
+  rollout_steps: 4000
+  batch_size: 250
   gamma: 0.99
   normalize_reward: true
   open_learning_rate: 0.0001
+  parking_action_std: 0.08
 
 evaluation:
   seeds: [1000, 1008, 1016, 1024, 1032, 1040, 1048, 1056, 1064, 1072, 1080, 1088]

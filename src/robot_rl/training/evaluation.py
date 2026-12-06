@@ -1,4 +1,4 @@
-"""Deterministic rollouts and summary statistics for held-out seeds."""
+"""Rollouts and summary statistics for held-out seeds."""
 
 from collections import Counter
 from multiprocessing import get_context
@@ -11,14 +11,16 @@ from robot_rl.tasks.formation_navigation.env import FormationPyBulletEnv
 from .policy import load_policy
 
 
-def _run_episode(env, model, seed):
+def _run_episode(env, model, seed, *, sample_actions=False):
+    if sample_actions:
+        torch.manual_seed(seed)
     obs, _ = env.reset(seed=seed)
     episode_return = tracking_sum = 0.0
     qp_corrections = qp_slack_steps = qp_solver_failures = 0
     qp_correction_sum = 0.0
     steps = 0
     while True:
-        action, _ = model.predict(obs, deterministic=True)
+        action, _ = model.predict(obs, deterministic=not sample_actions)
         obs, reward, terminated, truncated, info = env.step(action)
         episode_return += reward
         tracking_sum += info["formation_error"]
@@ -49,33 +51,36 @@ def _run_episode(env, model, seed):
 
 
 def _evaluate_chunk(args):
-    checkpoint, environment, seeds, device, threads = args
+    checkpoint, environment, seeds, device, threads, sample_actions = args
     torch.set_num_threads(threads)
     model = load_policy(checkpoint, device=device)
     env = FormationPyBulletEnv(**environment.env_kwargs())
     try:
-        return [_run_episode(env, model, seed) for seed in seeds]
+        return [_run_episode(env, model, seed, sample_actions=sample_actions) for seed in seeds]
     finally:
         env.close()
 
 
-def evaluate_policy(checkpoint, environment, seeds, device="cpu", num_envs=1):
+def evaluate_policy(checkpoint, environment, seeds, device="cpu", num_envs=1, *, sample_actions=False):
     if num_envs < 1:
         raise ValueError("num_envs must be a positive integer.")
     seeds = list(seeds)
     workers = min(num_envs, len(seeds))
     if workers <= 1:
-        episodes = _evaluate_chunk((checkpoint, environment, seeds, device, min(torch.get_num_threads(), 4)))
+        episodes = _evaluate_chunk((checkpoint, environment, seeds, device,
+                                    min(torch.get_num_threads(), 4), sample_actions))
     else:
         chunks = [seeds[i * len(seeds) // workers:(i + 1) * len(seeds) // workers] for i in range(workers)]
         with get_context("spawn").Pool(workers) as pool:
-            batches = pool.map(_evaluate_chunk, [(checkpoint, environment, chunk, device, 1) for chunk in chunks])
+            batches = pool.map(_evaluate_chunk, [(checkpoint, environment, chunk, device, 1, sample_actions)
+                                                 for chunk in chunks])
         episodes = [episode for batch in batches for episode in batch]
     reasons = Counter(episode["reason"] for episode in episodes)
     collisions = sum(reasons[key] for key in ("Crash_Obstacle", "Crash_Team", "Wall_Out"))
     entered = [episode["goal_entry_speed_mps"] for episode in episodes if episode["goal_entry_speed_mps"] is not None]
     report = {
         "task": environment.run_settings(),
+        "deterministic": not sample_actions,
         "episodes": episodes,
         "summary": {
             "episodes": len(episodes),

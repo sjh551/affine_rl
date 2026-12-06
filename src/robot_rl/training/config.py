@@ -23,6 +23,7 @@ class TrainingConfig:
     checkpoint_steps: int = 1_000_000
     output_dir: str = "outputs"
     reset_action_std: float | None = None
+    parking_practice_probability: float = 0.0
 
 
 @dataclass(frozen=True, slots=True)
@@ -39,6 +40,7 @@ class PPOConfig:
     open_ent_coef: float = 5e-4
     normalize_reward: bool = False
     cbf_aux_coef: float = 0.02
+    parking_action_std: float | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -65,6 +67,15 @@ class ExperimentConfig:
         std = training.reset_action_std
         if std is not None and (type(std) not in (int, float) or not isfinite(std) or std <= 0):
             raise ValueError("training.reset_action_std must be a finite positive number.")
+        practice = training.parking_practice_probability
+        if type(practice) not in (int, float) or not 0 <= practice < 1:
+            raise ValueError("training.parking_practice_probability must be in [0, 1).")
+        parking_std = self.ppo.parking_action_std
+        if parking_std is not None and (type(parking_std) not in (int, float) or not isfinite(parking_std)
+                                        or parking_std <= 0):
+            raise ValueError("ppo.parking_action_std must be a finite positive number.")
+        if (practice or parking_std is not None) and self.environment.parking is None:
+            raise ValueError("Parking training options require environment.parking.")
         for key in ("num_envs", "open_timesteps", "obstacle_timesteps", "checkpoint_steps", "timesteps"):
             value = getattr(training, key)
             if key == "timesteps" and value is None:

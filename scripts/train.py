@@ -24,6 +24,8 @@ def main():
     parser.add_argument("--smoke", action="store_true", help="Run 128 CPU training steps without saving artifacts.")
     args = parser.parse_args()
     default = Path(__file__).resolve().parents[1] / "configs/experiments/formation_ppo.yaml"
+    if args.stage == 1 and args.followers is False:
+        default = default.with_name("stage1_parking.yaml")
     experiment = experiment_from_args(parser, args, default, model=args.resume_from)
     try:
         if args.parking_curriculum is not None:

@@ -169,6 +169,8 @@ python scripts/play.py --no-obstacles --demo
 
 阶段一停车实验使用 `configs/experiments/stage1_parking.yaml`。该配置从距真实终点 4 m 起逐步缩小领导车速度指令，2 m 处的指令上限为 0.125 m/s。目标区内按最快车辆的实测速度线性发放 `reward/goal_hold`。首次进区后仍有 150 步完成停车，全回合最多 600 步。
 
+从零运行三领导者停车训练时，`python scripts/train.py --stage 1 --no-followers` 默认选用这份配置，共训练 300 万步。训练时有 25% 的回合从终点前 0.9–6 m 开始练习停车。TensorBoard 分别记录完整路线和近端练习的成功率。PPO 在目标区用至多 0.08 的探索标准差，从 2 到 4 m 平滑恢复巡航探索幅度。评估始终使用完整路线，传 `--sample-actions` 可复测保留探索噪声时的停车成功率。
+
 ```powershell
 python scripts/train.py --config configs/experiments/stage1_parking.yaml --parking-curriculum 32768 32768 65536
 python scripts/evaluate.py "outputs/parking_curriculum/<最终运行目录>/ppo_affine.zip" --parking-stop-speed 0.05 --parking-hold-steps 5

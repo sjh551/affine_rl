@@ -16,6 +16,8 @@ def main():
     parser.add_argument("--episodes", type=int, help="Evaluate this many consecutive seeds from the first seed.")
     parser.add_argument("--num-envs", type=int, default=1, help="Parallel worker processes for evaluation.")
     parser.add_argument("--device", default="cpu")
+    parser.add_argument("--sample-actions", action="store_true",
+                        help="Sample policy actions using each evaluation seed for the policy RNG.")
     parser.add_argument("--output", type=Path, help="Optional path for the JSON report.")
     args = parser.parse_args()
     if args.seeds and any(seed < 0 for seed in args.seeds):
@@ -29,7 +31,8 @@ def main():
     seeds = args.seeds or experiment.evaluation.seeds
     if args.episodes is not None and not args.seeds:
         seeds = range(seeds[0], seeds[0] + args.episodes)
-    report = evaluate_policy(args.model, experiment.environment, seeds, args.device, num_envs=args.num_envs)
+    report = evaluate_policy(args.model, experiment.environment, seeds, args.device, num_envs=args.num_envs,
+                             sample_actions=args.sample_actions)
     report["checkpoint"] = str(args.model.resolve())
     output = json.dumps(report, indent=2, ensure_ascii=False)
     if args.output:

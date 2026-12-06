@@ -32,7 +32,7 @@ class FormationPyBulletEnv(gym.Env):
     def __init__(self, render_mode=None, enable_obstacles=True, max_steps=DEFAULT_TASK.max_steps, enable_walls=True,
                  *, follower_control_mode="centralized", neighbor_velocity_source="measured",
                  obstacle_map=DEFAULT_OBSTACLE_MAP, enable_followers=True, cbf_qp=False,
-                 cbf_reward=CBFRewardWeights(), parking=None):
+                 cbf_reward=CBFRewardWeights(), parking=None, parking_practice_probability=0.0):
         super().__init__()
         if isinstance(render_mode, bool):
             render_mode = "human" if render_mode else None
@@ -48,6 +48,7 @@ class FormationPyBulletEnv(gym.Env):
         settings.validate()
         self.task = DEFAULT_TASK
         self.parking = parking
+        self._parking_practice_probability = parking_practice_probability
         self._stop_speed = parking.stop_speed if parking is not None else self.task.goal_stop_speed
         self._hold_required = parking.hold_steps if parking is not None else self.task.goal_hold_steps
         self.render_mode = render_mode
@@ -100,6 +101,11 @@ class FormationPyBulletEnv(gym.Env):
         self._frame = np.array([forward, [-forward[1], forward[0]]])
         self._virtual_goal = self._goal + self.task.virtual_goal_offset * forward
         initial = self.formation.nominal[:self.num_robots] @ self._frame + start
+        self._parking_practice = (not self.enable_obstacles and self._parking_practice_probability > 0.0
+                                  and self.np_random.random() < self._parking_practice_probability)
+        if self._parking_practice:
+            target_distance = self.np_random.uniform(0.9, 6.0)
+            initial += self._goal - target_distance * forward - initial.mean(axis=0)
 
         obstacle_seed = int(self.np_random.integers(2**32)) if self.enable_obstacles else None
         self.world.reset_scene(self.course, self._goal, walls=self.enable_walls, obstacle_seed=obstacle_seed)
@@ -172,6 +178,7 @@ class FormationPyBulletEnv(gym.Env):
         if terminated or truncated:
             info["longest_goal_hold"] = self._longest_goal_hold
             info["goal_entry_speed"] = self._goal_entry_speed
+            info["parking_practice"] = self._parking_practice
         info.update(self._cbf_info)
         return self._observe(states), terms.total, terminated, truncated, info
 
