@@ -167,6 +167,17 @@ python scripts/play.py --no-obstacles --demo
 
 两个训练阶段都要求编队在真实终点附近停稳。距真实终点 4 m 内，`reward/goal_speed` 按最快车辆超过 0.05 m/s 的速度扣分，越接近目标区，扣分权重越高。进入 2 m 目标区后，位置、队形和所有车辆实测平移速度必须连续 5 步达标（0.5 s），才发放成功奖励并结束回合。评估报告的 `final_max_speed_mps` 记录每回合结束时最快车辆的速度。启用可微 CBF-QP 时，朝终点前进的辅助损失在 4 m 内逐渐减弱，在目标区内为零。
 
+阶段一停车实验使用 `configs/experiments/stage1_parking.yaml`。该配置从距真实终点 4 m 起逐步缩小领导车速度指令，2 m 处的指令上限为 0.125 m/s。目标区内按最快车辆的实测速度线性发放 `reward/goal_hold`。首次进区后仍有 150 步完成停车，全回合最多 600 步。
+
+```powershell
+python scripts/train.py --config configs/experiments/stage1_parking.yaml --parking-curriculum 32768 32768 65536
+python scripts/evaluate.py "outputs/parking_curriculum/<最终运行目录>/ppo_affine.zip" --parking-stop-speed 0.05 --parking-hold-steps 5
+```
+
+课程的三个训练预算分别对应 0.30 m/s 连续 2 步、0.15 m/s 连续 3 步及 YAML 指定的最终阈值。各段继承上一段 PPO 权重并保存各自的配置和日志。可用 `--resume-from` 从已有导航权重开始。评估记录首次进区速度、最长连续低速步数和结束速度，便于对照限速和训练的效果。
+
+从已有权重进入严格停车训练时，可用 `--reset-action-std 0.15` 降低起始探索幅度。PPO 在后续更新中继续学习标准差。从检查点正常续训时会保留已经学到的标准差。
+
 ### 可微 CBF-QP
 
 训练、评估和回放均支持 `--cbf-qp` 和 `--no-cbf-qp`。默认关闭，也可以在实验 YAML 中设置 `environment.cbf_qp: true`。切换开关会另开训练日志。动作维度和观测维度相同，可用同一个检查点对比。

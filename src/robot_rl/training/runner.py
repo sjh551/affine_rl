@@ -1,8 +1,9 @@
 """Start or resume PPO using the configured navigation task."""
 
 from contextlib import ExitStack
+from dataclasses import replace
 from functools import partial
-from math import ceil
+from math import ceil, log
 from pathlib import Path
 
 from filelock import FileLock, Timeout
@@ -38,6 +39,11 @@ class FormationMetrics(BaseCallback):
                 self.logger.record_mean(f"formation/{key}", info[key])
             for key, value in info["reward_terms"].items():
                 self.logger.record_mean(f"reward/{key}", value)
+            if "longest_goal_hold" in info:
+                self.logger.record_mean("parking/longest_hold_steps", info["longest_goal_hold"])
+                self.logger.record_mean("parking/timeout_rate", info["reason"] == "Parking_Timeout")
+                if info["goal_entry_speed"] is not None:
+                    self.logger.record_mean("parking/entry_speed_mps", info["goal_entry_speed"])
             if "cbf_context" in info:
                 for key in ("correction", "slack", "solver_failed"):
                     self.logger.record_mean(f"cbf/{key}", info[f"cbf_{key}"])
@@ -147,6 +153,12 @@ def run_training(experiment, *, resume_from=None, new_run=False, smoke=False):
             algorithm, env, options, resume_from, environment.stage,
         )
         model._formation_training_stage = environment.stage
+        if experiment.training.reset_action_std is not None:
+            std = experiment.training.reset_action_std
+            with torch.no_grad():
+                model.policy.log_std.fill_(log(std))
+            model.policy.optimizer.state.pop(model.policy.log_std, None)
+            print(f"Reset Gaussian action standard deviation to {std:g}.")
         _restore_reward_normalization(model, settings)
 
         callbacks = [FormationMetrics()]
@@ -176,3 +188,21 @@ def run_training(experiment, *, resume_from=None, new_run=False, smoke=False):
             print(f"Saved model: {destination}")
             return destination
     return None
+
+
+def run_parking_curriculum(experiment, steps, *, resume_from=None):
+    parking = experiment.environment.parking
+    if parking is None:
+        raise ValueError("A parking curriculum requires an environment.parking configuration.")
+    thresholds = ((0.30, 2), (0.15, 3), (parking.stop_speed, parking.hold_steps))
+    if parking.stop_speed > 0.15 or parking.hold_steps < 3:
+        raise ValueError("The final parking criterion must be at least as strict as 0.15 m/s for 3 steps.")
+    for (speed, hold_steps), timesteps in zip(thresholds, steps, strict=True):
+        phase = replace(
+            experiment,
+            environment=replace(experiment.environment, parking=replace(parking, stop_speed=speed, hold_steps=hold_steps)),
+            training=replace(experiment.training, timesteps=timesteps),
+        )
+        print(f"Parking curriculum: {speed:g} m/s for {hold_steps} steps, training for {timesteps} transitions.")
+        resume_from = run_training(phase, resume_from=resume_from, new_run=True)
+    return resume_from

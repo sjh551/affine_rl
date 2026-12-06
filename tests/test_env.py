@@ -6,6 +6,7 @@ import numpy as np
 import pybullet as p
 
 from robot_rl.tasks.formation_navigation.env import FormationPyBulletEnv
+from robot_rl.tasks.formation_navigation.config import ParkingConfig
 
 
 class EnvironmentTests(unittest.TestCase):
@@ -189,6 +190,41 @@ class EnvironmentTests(unittest.TestCase):
         self.assertFalse(truncated)
         self.assertEqual(info["reason"], "Crash_Obstacle")
         self.assertEqual(info["reward_terms"]["collision"], -50.0)
+
+    def test_parking_scales_small_and_large_commands_with_or_without_qp(self):
+        for cbf_qp in (False, True):
+            with self.subTest(cbf_qp=cbf_qp):
+                env = self.make_env(enable_obstacles=False, enable_walls=False, enable_followers=False,
+                                    cbf_qp=cbf_qp, parking=ParkingConfig())
+                env.reset(seed=13)
+                center = env.world.robot_states()[0].mean(axis=0)
+                env._goal = center + np.array([1.0, 0.0])
+                with (patch.object(env.world, "command_robots") as command,
+                      patch.object(env.world, "advance", return_value=None)):
+                    env.step(np.array([0.1, 0.0, 0.4, 0.0, 1.0, 1.0]))
+                speeds = np.linalg.norm(command.call_args.args[1], axis=1)
+                np.testing.assert_allclose(speeds[:2], [0.025, 0.1])
+                self.assertGreater(speeds[2], 0.24)
+                self.assertLessEqual(speeds[2], 0.250001)
+
+    def test_parking_timeout_counts_from_first_entry_even_after_leaving(self):
+        env = self.make_env(enable_obstacles=False, enable_followers=False,
+                            parking=ParkingConfig(stop_speed=0.15, hold_steps=2, approach_steps=2))
+        env.reset(seed=13)
+        positions, velocities, yaws, yaw_rates = env.world.robot_states()
+        velocities[:, 0] = 0.2
+        env._goal = positions.mean(axis=0) + [1.0, 0.0]
+        with (patch.object(env, "_advance_control", return_value=None),
+              patch.object(env.world, "robot_states", return_value=(positions, velocities, yaws, yaw_rates))):
+            self.assertFalse(env.step(np.zeros(6))[3])
+            env._goal = env._goal + [2.0, 0.0]
+            self.assertFalse(env.step(np.zeros(6))[3])
+            _, _, terminated, truncated, info = env.step(np.zeros(6))
+            self.assertFalse(terminated)
+            self.assertTrue(truncated)
+            self.assertEqual(info["reason"], "Parking_Timeout")
+            self.assertEqual(info["longest_goal_hold"], 0)
+            self.assertAlmostEqual(info["goal_entry_speed"], 0.2)
 
     def test_approaching_obstacle_costs_reward_without_ending_episode(self):
         env = self.make_env(enable_followers=False)

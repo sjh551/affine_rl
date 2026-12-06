@@ -32,7 +32,7 @@ class FormationPyBulletEnv(gym.Env):
     def __init__(self, render_mode=None, enable_obstacles=True, max_steps=DEFAULT_TASK.max_steps, enable_walls=True,
                  *, follower_control_mode="centralized", neighbor_velocity_source="measured",
                  obstacle_map=DEFAULT_OBSTACLE_MAP, enable_followers=True, cbf_qp=False,
-                 cbf_reward=CBFRewardWeights()):
+                 cbf_reward=CBFRewardWeights(), parking=None):
         super().__init__()
         if isinstance(render_mode, bool):
             render_mode = "human" if render_mode else None
@@ -43,10 +43,13 @@ class FormationPyBulletEnv(gym.Env):
         settings = EnvironmentConfig(
             stage=2 if enable_obstacles else 1, map=obstacle_map, walls=bool(enable_walls),
             follower_control=follower_control_mode, neighbor_velocity=neighbor_velocity_source, max_steps=int(max_steps),
-            followers=enable_followers, cbf_qp=cbf_qp, cbf_reward=cbf_reward,
+            followers=enable_followers, cbf_qp=cbf_qp, cbf_reward=cbf_reward, parking=parking,
         )
         settings.validate()
         self.task = DEFAULT_TASK
+        self.parking = parking
+        self._stop_speed = parking.stop_speed if parking is not None else self.task.goal_stop_speed
+        self._hold_required = parking.hold_steps if parking is not None else self.task.goal_hold_steps
         self.render_mode = render_mode
         self.enable_obstacles = enable_obstacles
         self.obstacle_map = obstacle_map if enable_obstacles else None
@@ -103,6 +106,9 @@ class FormationPyBulletEnv(gym.Env):
         self.world.spawn_robots(initial, self._heading, self.n_leaders)
         self._steps = 0
         self._goal_hold_steps = 0
+        self._longest_goal_hold = 0
+        self._goal_entry_step = None
+        self._goal_entry_speed = None
         self._previous_action = np.zeros(self.action_space.shape, dtype=np.float32)
         if self._follower_control is not None:
             self._follower_control.reset()
@@ -131,19 +137,26 @@ class FormationPyBulletEnv(gym.Env):
         formation = self._measure_formation(positions)
         collision = contact or self._geometry_violation(positions)
         max_robot_speed = float(np.linalg.norm(states[1], axis=1).max())
+        in_goal = formation.goal_distance < self.task.goal_tolerance
+        if in_goal and self._goal_entry_step is None:
+            self._goal_entry_step = self._steps
+            self._goal_entry_speed = max_robot_speed
         holding_goal = (
             collision is None
-            and formation.goal_distance < self.task.goal_tolerance
+            and in_goal
             and formation.shape_error <= self.task.success_shape_error
             and formation.tracking_error <= self.task.success_tracking_error
-            and max_robot_speed <= self.task.goal_stop_speed
+            and max_robot_speed <= self._stop_speed
         )
         self._goal_hold_steps = self._goal_hold_steps + 1 if holding_goal else 0
-        success = self._goal_hold_steps >= self.task.goal_hold_steps
+        self._longest_goal_hold = max(self._longest_goal_hold, self._goal_hold_steps)
+        success = self._goal_hold_steps >= self._hold_required
         terms = self._reward_terms(states, formation, success, bool(collision), max_robot_speed=max_robot_speed)
         self._goal_distance = formation.goal_distance
         terminated = bool(success or collision)
-        truncated = not terminated and self._steps >= self.max_steps
+        parking_timeout = (self.parking is not None and self._goal_entry_step is not None
+                           and self._steps - self._goal_entry_step >= self.parking.approach_steps)
+        truncated = not terminated and (parking_timeout or self._steps >= self.max_steps)
         self._needs_reset = terminated or truncated
         info = {
             "is_success": bool(success),
@@ -153,21 +166,30 @@ class FormationPyBulletEnv(gym.Env):
             "formation_error": formation.tracking_error,
             "shape_error": formation.shape_error,
             "reward_terms": asdict(terms),
-            "reason": collision or ("Success" if success else "Timeout" if truncated else ""),
+            "reason": collision or ("Success" if success else "Parking_Timeout" if truncated and parking_timeout
+                                    else "Timeout" if truncated else ""),
         }
+        if terminated or truncated:
+            info["longest_goal_hold"] = self._longest_goal_hold
+            info["goal_entry_speed"] = self._goal_entry_speed
         info.update(self._cbf_info)
         return self._observe(states), terms.total, terminated, truncated, info
 
     def _advance_control(self, local_actions):
         initial = self.world.robot_states()
-        frame = self._action_frame(initial[0].mean(axis=0))
+        center = initial[0].mean(axis=0)
+        frame = self._action_frame(center)
+        goal_vector = self._goal - center
+        speed_scale = self.parking.speed_scale(np.linalg.norm(goal_vector)) if self.parking is not None else 1.0
+        # Scaling after the unit-disk bound preserves the policy's relative speed command.
+        nominal = speed_scale * limit_speed(local_actions, self.task.leader_speed)
         if self._cbf is None:
-            leader_velocities = limit_speed(local_actions @ frame, self.task.leader_speed)
+            leader_velocities = nominal @ frame
         else:
             leaders = initial[0][:self.n_leaders]
             distances, normals = self.world.obstacle_barriers(leaders)
-            context = self._cbf.context(leaders, frame, self._goal - initial[0].mean(axis=0), distances, normals)
-            nominal = limit_speed(local_actions, self.task.leader_speed).ravel()
+            context = self._cbf.context(leaders, frame, goal_vector, distances, normals, speed_scale=speed_scale)
+            nominal = nominal.ravel()
             result = self._cbf.project(nominal, context)
             leader_velocities = result.action.reshape(self.n_leaders, 2) @ frame
             self._cbf_info = {
@@ -247,7 +269,7 @@ class FormationPyBulletEnv(gym.Env):
             cbf_nominal_violation=cbf_nominal_violation,
             cbf_min_h=cbf_min_h,
             max_robot_speed=max_robot_speed,
-        ), weights, self._cbf_reward, task=self.task)
+        ), weights, self._cbf_reward, task=self.task, parking=self.parking)
 
     def _geometry_violation(self, positions):
         i, j = self._pair_indices

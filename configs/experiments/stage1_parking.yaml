@@ -1,0 +1,28 @@
+environment:
+  stage: 1
+  followers: false
+  max_steps: 600
+  parking:
+    slowdown_radius: 4.0
+    minimum_speed_scale: 0.02
+    speed_exponent: 3.0
+    stop_speed: 0.05
+    hold_steps: 5
+    approach_steps: 150
+    hold_reward: 0.4
+    reward_speed_reference: 0.3
+
+training:
+  seed: 0
+  device: cuda
+  num_envs: 16
+  checkpoint_steps: 65536
+  output_dir: outputs/parking_curriculum
+
+ppo:
+  gamma: 0.99
+  normalize_reward: true
+  open_learning_rate: 0.0001
+
+evaluation:
+  seeds: [1000, 1008, 1016, 1024, 1032, 1040, 1048, 1056, 1064, 1072, 1080, 1088]

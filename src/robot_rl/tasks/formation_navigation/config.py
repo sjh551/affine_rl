@@ -57,6 +57,35 @@ DEFAULT_TASK = TaskConfig()
 
 
 @dataclass(frozen=True, slots=True)
+class ParkingConfig:
+    slowdown_radius: float = DEFAULT_TASK.goal_slowdown_radius
+    minimum_speed_scale: float = 0.02
+    speed_exponent: float = 1.0
+    stop_speed: float = DEFAULT_TASK.goal_stop_speed
+    hold_steps: int = DEFAULT_TASK.goal_hold_steps
+    approach_steps: int = 150
+    hold_reward: float = 0.4
+    reward_speed_reference: float = 0.3
+
+    def validate(self):
+        for key in ("slowdown_radius", "minimum_speed_scale", "speed_exponent", "stop_speed",
+                    "hold_reward", "reward_speed_reference"):
+            value = getattr(self, key)
+            if type(value) not in (int, float) or not isfinite(value) or value <= 0:
+                raise ValueError(f"environment.parking.{key} must be a finite positive number.")
+        if self.slowdown_radius < DEFAULT_TASK.goal_tolerance or self.minimum_speed_scale > 1:
+            raise ValueError("Parking slowdown radius must cover the goal zone and minimum scale must be <= 1.")
+        if type(self.hold_steps) is not int or type(self.approach_steps) is not int or not (
+            1 <= self.hold_steps <= self.approach_steps
+        ):
+            raise ValueError("Parking hold and approach steps must be positive integers with hold <= approach.")
+
+    def speed_scale(self, distance):
+        ratio = min(distance / self.slowdown_radius, 1.0)
+        return max(ratio ** self.speed_exponent, self.minimum_speed_scale)
+
+
+@dataclass(frozen=True, slots=True)
 class CBFRewardWeights:
     action_violation: float = 0.25
     clearance: float = 0.10
@@ -81,6 +110,7 @@ class EnvironmentConfig:
     followers: bool = True
     cbf_qp: bool = False
     cbf_reward: CBFRewardWeights = CBFRewardWeights()
+    parking: ParkingConfig | None = None
 
     def validate(self):
         if type(self.stage) is not int or self.stage not in (1, 2):
@@ -94,6 +124,8 @@ class EnvironmentConfig:
         if type(self.cbf_qp) is not bool:
             raise ValueError("environment.cbf_qp must be true or false.")
         self.cbf_reward.validate()
+        if self.parking is not None:
+            self.parking.validate()
         if self.follower_control not in FOLLOWER_CONTROL_MODES:
             raise ValueError(f"Unknown follower control mode {self.follower_control!r}.")
         if self.neighbor_velocity not in NEIGHBOR_VELOCITY_SOURCES:
@@ -111,7 +143,7 @@ class EnvironmentConfig:
         return dict(enable_obstacles=self.stage == 2, obstacle_map=self.map, enable_walls=self.walls,
                     follower_control_mode=self.follower_control, neighbor_velocity_source=self.neighbor_velocity,
                     max_steps=self.max_steps, enable_followers=self.followers, cbf_qp=self.cbf_qp,
-                    cbf_reward=self.cbf_reward)
+                    cbf_reward=self.cbf_reward, parking=self.parking)
 
     def run_settings(self):
         settings = dict(stage=self.stage, map=self.map_name, walls=self.walls,
@@ -126,6 +158,11 @@ class EnvironmentConfig:
                         reward_weights=asdict(DEFAULT_TASK.reward))
         if self.max_steps != DEFAULT_TASK.max_steps:
             settings["max_steps"] = self.max_steps
+        if self.parking is not None:
+            settings["parking"] = asdict(self.parking)
+            settings["goal_slowdown_radius"] = self.parking.slowdown_radius
+            settings["goal_stop_speed"] = self.parking.stop_speed
+            settings["goal_hold_steps"] = self.parking.hold_steps
         if not self.followers:
             settings["followers"] = False
         if self.cbf_qp:

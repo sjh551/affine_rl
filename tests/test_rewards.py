@@ -3,7 +3,7 @@ from dataclasses import replace
 
 import numpy as np
 
-from robot_rl.tasks.formation_navigation.config import CBFRewardWeights
+from robot_rl.tasks.formation_navigation.config import CBFRewardWeights, ParkingConfig
 from robot_rl.tasks.formation_navigation.rewards import RewardInputs, compute_reward, reward_terms
 
 
@@ -71,3 +71,12 @@ class RewardTests(unittest.TestCase):
         self.assertAlmostEqual(reward_terms(inside).cbf_clearance, -0.40)
         weights = CBFRewardWeights(action_violation=0.0, clearance=0.0)
         self.assertEqual(compute_reward(inside, cbf=weights), compute_reward(self.step))
+
+    def test_parking_reward_gives_partial_credit_for_slowing_down(self):
+        parking = ParkingConfig()
+        near = replace(self.step, goal_vector=np.array([1.0, 0.0]), max_robot_speed=0.15)
+        self.assertAlmostEqual(reward_terms(near, parking=parking).goal_hold, 0.2)
+        self.assertEqual(reward_terms(near, parking=parking).goal_speed, 0.0)
+        for step in (replace(near, max_robot_speed=0.4), replace(near, collided=True),
+                     replace(near, goal_vector=np.array([2.0, 0.0]))):
+            self.assertEqual(reward_terms(step, parking=parking).goal_hold, 0.0)

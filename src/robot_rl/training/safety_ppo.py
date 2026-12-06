@@ -40,6 +40,7 @@ class SafetyPPO(PPO):
         limit = self._cbf.speed_limit
         speeds = torch.linalg.vector_norm(nominal, dim=-1, keepdim=True)
         nominal = (nominal * (limit / speeds.clamp_min(limit))).flatten(start_dim=1)
+        nominal = nominal * nominal.new_tensor([context.speed_scale for context in contexts])[:, None]
         safe = self._cbf.differentiable_projection(nominal, contexts)
         directions = nominal.new_tensor(np.stack([context.goal_direction for context in contexts]))
         goal_weights = nominal.new_tensor([1.0 - DEFAULT_TASK.goal_slowdown_weight(context.goal_distance)

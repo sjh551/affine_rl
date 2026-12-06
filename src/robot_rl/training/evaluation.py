@@ -39,6 +39,8 @@ def _run_episode(env, model, seed):
                 "mean_tracking_error_m": tracking_sum / steps,
                 "final_goal_distance_m": info["goal_distance"],
                 "final_max_speed_mps": info["max_robot_speed"],
+                "goal_entry_speed_mps": info["goal_entry_speed"],
+                "longest_goal_hold_steps": info["longest_goal_hold"],
             }
             if "cbf_context" in info:
                 episode.update(cbf_intervention_rate=qp_corrections / steps, cbf_mean_correction=qp_correction_sum / steps,
@@ -71,6 +73,7 @@ def evaluate_policy(checkpoint, environment, seeds, device="cpu", num_envs=1):
         episodes = [episode for batch in batches for episode in batch]
     reasons = Counter(episode["reason"] for episode in episodes)
     collisions = sum(reasons[key] for key in ("Crash_Obstacle", "Crash_Team", "Wall_Out"))
+    entered = [episode["goal_entry_speed_mps"] for episode in episodes if episode["goal_entry_speed_mps"] is not None]
     report = {
         "task": environment.run_settings(),
         "episodes": episodes,
@@ -78,7 +81,11 @@ def evaluate_policy(checkpoint, environment, seeds, device="cpu", num_envs=1):
             "episodes": len(episodes),
             "success_rate": fmean(episode["success"] for episode in episodes),
             "collision_rate": collisions / len(episodes),
-            "timeout_rate": reasons["Timeout"] / len(episodes),
+            "timeout_rate": (reasons["Timeout"] + reasons["Parking_Timeout"]) / len(episodes),
+            "goal_entry_rate": len(entered) / len(episodes),
+            "mean_goal_entry_speed_mps": fmean(entered) if entered else None,
+            "mean_longest_goal_hold_steps": fmean(episode["longest_goal_hold_steps"] for episode in episodes),
+            "mean_final_max_speed_mps": fmean(episode["final_max_speed_mps"] for episode in episodes),
             "mean_return": fmean(episode["return"] for episode in episodes),
             "mean_steps": fmean(episode["steps"] for episode in episodes),
             "mean_tracking_error_m": fmean(episode["mean_tracking_error_m"] for episode in episodes),

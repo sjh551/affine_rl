@@ -12,6 +12,7 @@ class SafetyContext:
     bounds: np.ndarray
     goal_direction: np.ndarray
     goal_distance: float = np.inf
+    speed_scale: float = 1.0
 
 
 @dataclass(frozen=True, slots=True)
@@ -54,7 +55,7 @@ class LeaderSafetyQP:
         """Signed CBF margins for static obstacles and walls, in metres."""
         return distances - (self.robot_radius + self.margin)
 
-    def context(self, positions, frame, goal_vector, distances, normals):
+    def context(self, positions, frame, goal_vector, distances, normals, *, speed_scale=1.0):
         """Express the current barrier inequalities in the policy's velocity frame."""
         rows, bounds = [], []
         obstacle_bounds = self.gain * self.obstacle_margins(distances)
@@ -79,11 +80,12 @@ class LeaderSafetyQP:
         goal_distance = float(np.linalg.norm(goal_vector))
         goal_direction = (goal_vector @ frame.T) / max(goal_distance, 1e-8)
         return SafetyContext(np.asarray(rows).reshape(-1, 2 * self.count), np.asarray(bounds),
-                             goal_direction, goal_distance)
+                             goal_direction, goal_distance, speed_scale)
 
     def project(self, nominal, context, *, differentiate=False):
         """Minimize velocity correction with hard speed limits and one soft CBF slack."""
-        speed_residual = self._speed_rows @ nominal - self._speed_bound
+        speed_bound = self._speed_bound * context.speed_scale
+        speed_residual = self._speed_rows @ nominal - speed_bound
         if np.all(speed_residual < -1e-7) and np.all(context.rows @ nominal < context.bounds - 1e-7):
             jacobian = np.eye(nominal.size) if differentiate else None
             return Projection(nominal, 0.0, jacobian=jacobian)
@@ -94,7 +96,7 @@ class LeaderSafetyQP:
             np.column_stack((self._speed_rows, np.zeros(len(self._speed_rows)))),
             np.r_[np.zeros(nominal.size), -1.0],
         )) * self._inverse_sqrt_hessian
-        bounds = np.r_[context.bounds, np.full(len(self._speed_rows), self._speed_bound), 0.0]
+        bounds = np.r_[context.bounds, np.full(len(self._speed_rows), speed_bound), 0.0]
         solver = self._solver()
         solver.setup(P=self._hessian, q=np.r_[-nominal, 0.0], A=self._csc_matrix(rows),
                      l=np.full_like(bounds, -np.inf), u=bounds, verbose=False, eps_abs=1e-7, eps_rel=1e-7)

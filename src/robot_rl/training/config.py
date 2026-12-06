@@ -9,7 +9,7 @@ import yaml
 
 from robot_rl.controllers.formation import FOLLOWER_CONTROL_MODES, NEIGHBOR_VELOCITY_SOURCES
 from robot_rl.maps.layouts import OBSTACLE_COURSES
-from robot_rl.tasks.formation_navigation.config import CBFRewardWeights, EnvironmentConfig
+from robot_rl.tasks.formation_navigation.config import CBFRewardWeights, EnvironmentConfig, ParkingConfig
 
 
 @dataclass(frozen=True, slots=True)
@@ -22,6 +22,7 @@ class TrainingConfig:
     obstacle_timesteps: int = 5_000_000
     checkpoint_steps: int = 1_000_000
     output_dir: str = "outputs"
+    reset_action_std: float | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -61,6 +62,9 @@ class ExperimentConfig:
             raise ValueError("training.device must be a nonempty string.")
         if not isinstance(training.output_dir, str) or not training.output_dir:
             raise ValueError("training.output_dir must be a nonempty path.")
+        std = training.reset_action_std
+        if std is not None and (type(std) not in (int, float) or not isfinite(std) or std <= 0):
+            raise ValueError("training.reset_action_std must be a finite positive number.")
         for key in ("num_envs", "open_timesteps", "obstacle_timesteps", "checkpoint_steps", "timesteps"):
             value = getattr(training, key)
             if key == "timesteps" and value is None:
@@ -115,6 +119,10 @@ def load_experiment(path):
                 if not isinstance(values["cbf_reward"], dict):
                     raise ValueError("environment.cbf_reward must be a YAML mapping.")
                 values = {**values, "cbf_reward": CBFRewardWeights(**values["cbf_reward"])}
+            if name == "environment" and values.get("parking") is not None:
+                if not isinstance(values["parking"], dict):
+                    raise ValueError("environment.parking must be a YAML mapping.")
+                values = {**values, "parking": ParkingConfig(**values["parking"])}
             options[name] = config_class(**values)
         except TypeError as exc:
             raise ValueError(f"Invalid {name} settings: {exc}") from exc
@@ -137,23 +145,35 @@ def add_environment_arguments(parser):
                         help="Filter the three leaders' velocity commands with CBF-QP.")
     parser.add_argument("--follower-control", choices=FOLLOWER_CONTROL_MODES)
     parser.add_argument("--neighbor-velocity", choices=NEIGHBOR_VELOCITY_SOURCES)
+    parser.add_argument("--parking-stop-speed", type=float, help="Override parking speed threshold in m/s.")
+    parser.add_argument("--parking-hold-steps", type=int, help="Override the consecutive steps required to park.")
 
 
 def experiment_from_args(parser, args, default_config, model=None):
     try:
         config_path = args.config
+        using_snapshot = False
         if config_path is None and model is not None:
             saved_config = model_run_dir(model) / "experiment.yaml"
             if saved_config.is_file():
                 config_path = saved_config
+                using_snapshot = True
         experiment = load_experiment(config_path or default_config)
+        if using_snapshot:
+            experiment = replace(experiment, training=replace(experiment.training, reset_action_std=None))
         environment = {
             name: getattr(args, name, None)
             for name in ("stage", "map", "walls", "followers", "cbf_qp", "follower_control", "neighbor_velocity")
         }
+        parking = {key: getattr(args, f"parking_{key}", None) for key in ("stop_speed", "hold_steps")}
+        if any(value is not None for value in parking.values()):
+            if experiment.environment.parking is None:
+                raise ValueError("Parking overrides require an environment.parking configuration.")
+            environment["parking"] = replace(experiment.environment.parking,
+                                             **{k: v for k, v in parking.items() if v is not None})
         training = {
             name: getattr(args, name, None)
-            for name in ("seed", "device", "num_envs", "timesteps", "output_dir")
+            for name in ("seed", "device", "num_envs", "timesteps", "output_dir", "reset_action_std")
         }
         result = replace(
             experiment,
