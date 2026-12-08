@@ -1,0 +1,61 @@
+environment:
+  stage: 1
+  map: car-like
+  walls: true
+  follower_control: centralized
+  neighbor_velocity: measured
+  max_steps: 600
+  followers: false
+  cbf_qp: false
+  cbf_reward:
+    action_violation: 0.25
+    clearance: 0.1
+    warning_margin: 0.25
+  parking:
+    slowdown_radius: 4.0
+    minimum_speed_scale: 0.02
+    speed_exponent: 3.0
+    stop_speed: 0.05
+    hold_steps: 5
+    approach_steps: 150
+    hold_reward: 0.4
+    reward_speed_reference: 0.3
+training:
+  seed: 0
+  device: cuda
+  num_envs: 16
+  timesteps: 10000000
+  open_timesteps: 3000000
+  obstacle_timesteps: 5000000
+  checkpoint_steps: 250000
+  output_dir: outputs/parking_3m
+  reset_action_std: null
+  parking_practice_probability: 0.25
+ppo:
+  rollout_steps: 4000
+  batch_size: 250
+  n_epochs: 5
+  gamma: 0.99
+  clip_range: 0.1
+  target_kl: 0.03
+  learning_rate: 3.0e-05
+  open_learning_rate: 0.0001
+  ent_coef: 0.001
+  open_ent_coef: 0.0005
+  normalize_reward: true
+  cbf_aux_coef: 0.02
+  parking_action_std: 0.08
+evaluation:
+  seeds:
+  - 1000
+  - 1008
+  - 1016
+  - 1024
+  - 1032
+  - 1040
+  - 1048
+  - 1056
+  - 1064
+  - 1072
+  - 1080
+  - 1088
